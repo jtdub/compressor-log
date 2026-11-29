@@ -10,6 +10,20 @@ from orgs.models import Membership, Org, Role
 class MembershipFormSet(BaseInlineFormSet):  # type: ignore[type-arg]
     """Inline formset that permits one Owner for each organization."""
 
+    def save_existing_objects(self, commit: bool = True) -> list[Membership]:
+        """Save the rows that lose the Owner role before the row that gets it."""
+        saved_order = self.forms
+        initial_count = self.initial_form_count()
+        initial = sorted(
+            saved_order[:initial_count],
+            key=lambda form: form.cleaned_data.get("role") == Role.OWNER,
+        )
+        self.forms = initial + saved_order[initial_count:]
+        try:
+            return super().save_existing_objects(commit)
+        finally:
+            self.forms = saved_order
+
     def clean(self) -> None:
         """Refuse more than one Owner row."""
         super().clean()
