@@ -138,24 +138,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Org'
           description: ''
-  /api/v1/orgs/{org_id}/leave/:
-    post:
-      operationId: orgs_leave_create
-      description: Remove the membership of the user. The Owner cannot leave.
-      parameters:
-      - in: path
-        name: org_id
-        schema:
-          type: string
-          format: uuid
-        required: true
-      tags:
-      - orgs
-      security:
-      - cookieAuth: []
-      responses:
-        '204':
-          description: No response body
   /api/v1/orgs/{org_id}/members/:
     get:
       operationId: orgs_members_list

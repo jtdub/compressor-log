@@ -4,8 +4,6 @@ from typing import cast
 
 from django.db import transaction
 from django.db.models import F, QuerySet
-from drf_spectacular.utils import extend_schema
-from rest_framework import status
 from rest_framework.generics import (
     ListAPIView,
     ListCreateAPIView,
@@ -13,8 +11,6 @@ from rest_framework.generics import (
     RetrieveUpdateDestroyAPIView,
 )
 from rest_framework.permissions import IsAuthenticated
-from rest_framework.request import Request
-from rest_framework.response import Response
 from rest_framework.serializers import BaseSerializer
 from rest_framework.throttling import BaseThrottle
 
@@ -32,7 +28,6 @@ OWNER_TARGET_TEXT = (
 OWN_MEMBERSHIP_TEXT = (
     "You cannot change or remove your own membership. Use 'Leave this organization'."
 )
-OWNER_LEAVE_TEXT = "The owner cannot leave. Transfer the ownership first."
 
 
 class OrgListCreateView(ListCreateAPIView[Org]):
@@ -111,17 +106,3 @@ class MemberDetailView(
             if member.pk == self.membership.pk:
                 raise RuleError(OWN_MEMBERSHIP_TEXT)
         return member
-
-
-class LeaveView(OrgView):
-    """Remove the membership of the user in the org."""
-
-    write_role = Role.OPERATOR
-
-    @extend_schema(request=None, responses={204: None})
-    def post(self, request: Request, org_id: str) -> Response:
-        """Remove the membership of the user. The Owner cannot leave."""
-        if self.membership.role == Role.OWNER:
-            raise RuleError(OWNER_LEAVE_TEXT)
-        self.membership.delete()
-        return Response(status=status.HTTP_204_NO_CONTENT)

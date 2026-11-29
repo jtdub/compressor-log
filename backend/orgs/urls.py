@@ -17,5 +17,4 @@ urlpatterns = [
         views.MemberDetailView.as_view(),
         name="member-detail",
     ),
-    path("orgs/<uuid:org_id>/leave/", views.LeaveView.as_view(), name="org-leave"),
 ]

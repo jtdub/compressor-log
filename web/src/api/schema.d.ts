@@ -74,23 +74,6 @@ export interface paths {
         patch: operations["orgs_partial_update"];
         trace?: never;
     };
-    "/api/v1/orgs/{org_id}/leave/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description Remove the membership of the user. The Owner cannot leave. */
-        post: operations["orgs_leave_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/orgs/{org_id}/members/": {
         parameters: {
             query?: never;
@@ -342,26 +325,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Org"];
                 };
-            };
-        };
-    };
-    orgs_leave_create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                org_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No response body */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };
