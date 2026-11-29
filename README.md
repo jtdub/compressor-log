@@ -140,6 +140,23 @@ The account API is at `/api/auth/browser/v1/`. It handles sign-up, email verific
 - If `FRONTEND_URL` starts with `https://`, the session cookie and the CSRF cookie get the `Secure` flag. A browser does not send a `Secure` cookie over plain HTTP.
 - The API does not change the email address or the password of a logged-in user. Those endpoints return 404.
 
+### Tenant data
+
+Each record of an organization holds an `org` and is served under `/api/v1/orgs/<uuid:org_id>/`. The code is in `backend/orgs/tenancy.py`. Follow these rules for each new feature that stores tenant data.
+
+- Make a tenant model inherit from `OrgScopedModel`.
+- Make a tenant view inherit from `OrgScopedView`.
+- Put `<uuid:org_id>` in the URL of a tenant view.
+- Do not replace `get_queryset` or `get_object` without `for_org`.
+- Do not replace `perform_create` or `perform_update` without `org=self.org`.
+- Pass `org=self.org` when a custom `@action` saves a serializer. An `@action` does not call `perform_create` or `perform_update`.
+- Use `OrgScopedRelatedField` for a serializer field that points to a tenant record.
+- Set `write_role = Role.OPERATOR` for operational data. Operational data is fills, readings, installs, and maintenance events.
+- Keep the default `write_role = Role.ADMIN` for managed data.
+- Add isolation tests for each endpoint of the feature.
+
+The test in `backend/tests/test_org_routes.py` calls each route with `<uuid:org_id>` as a non-member. It needs no change for a new route.
+
 ## Web
 
 Run these commands from the repository root. Node 24 and pnpm must be on your machine.
