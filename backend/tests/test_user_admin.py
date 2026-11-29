@@ -30,3 +30,22 @@ def test_user_add_page_returns_200_for_a_superuser(
 ) -> None:
     response = admin_client_for_user.get(reverse("admin:accounts_user_add"))
     assert response.status_code == 200
+
+
+@pytest.mark.django_db
+def test_user_add_form_refuses_an_address_that_differs_only_in_case(
+    admin_client_for_user: Client,
+) -> None:
+    User.objects.create_user("new@example.com", password="s3cret-pass")
+    response = admin_client_for_user.post(
+        reverse("admin:accounts_user_add"),
+        {
+            "email": "NEW@example.com",
+            "usable_password": "true",
+            "password1": "an-Unusual-pass-91",
+            "password2": "an-Unusual-pass-91",
+        },
+    )
+    assert response.status_code == 200
+    assert response.context["adminform"].form.errors["email"]
+    assert User.objects.filter(email__iexact="new@example.com").count() == 1

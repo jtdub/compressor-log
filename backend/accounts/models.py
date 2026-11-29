@@ -49,6 +49,11 @@ class User(AbstractUser):
 
     objects: ClassVar[UserManager] = UserManager()  # type: ignore[assignment]
 
+    def clean(self) -> None:
+        """Write the address in lower case, so the form checks the stored value."""
+        super().clean()
+        self.email = self.email.strip().lower()
+
     def save(self, *args: Any, **kwargs: Any) -> None:
         """Save the user with the address in lower case and no outer spaces."""
         self.email = self.email.strip().lower()
