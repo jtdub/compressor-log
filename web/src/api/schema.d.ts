@@ -74,6 +74,59 @@ export interface paths {
         patch: operations["orgs_partial_update"];
         trace?: never;
     };
+    "/api/v1/orgs/{org_id}/leave/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Remove the membership of the user. The Owner cannot leave. */
+        post: operations["orgs_leave_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org_id}/members/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description List the members of an org by email, for an Admin or an Owner. */
+        get: operations["orgs_members_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org_id}/members/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Read a member, change the role of a member, or remove a member. */
+        get: operations["orgs_members_retrieve"];
+        put?: never;
+        post?: never;
+        /** @description Read a member, change the role of a member, or remove a member. */
+        delete: operations["orgs_members_destroy"];
+        options?: never;
+        head?: never;
+        /** @description Read a member, change the role of a member, or remove a member. */
+        patch: operations["orgs_members_partial_update"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -86,6 +139,18 @@ export interface components {
         Health: {
             status: string;
         };
+        /** @description Member of an org. Only the role can change. */
+        Member: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: email */
+            readonly email: string;
+            readonly first_name: string;
+            readonly last_name: string;
+            role: components["schemas"]["RoleEnum"];
+            /** Format: date-time */
+            readonly created_at: string;
+        };
         /** @description Org with the role of the user who sends the request. */
         Org: {
             /** Format: uuid */
@@ -96,6 +161,18 @@ export interface components {
             timezone?: string;
             default_location?: string;
             readonly role: components["schemas"]["RoleEnum"];
+        };
+        /** @description Member of an org. Only the role can change. */
+        PatchedMember: {
+            /** Format: uuid */
+            readonly id?: string;
+            /** Format: email */
+            readonly email?: string;
+            readonly first_name?: string;
+            readonly last_name?: string;
+            role?: components["schemas"]["RoleEnum"];
+            /** Format: date-time */
+            readonly created_at?: string;
         };
         /** @description Org with the role of the user who sends the request. */
         PatchedOrg: {
@@ -264,6 +341,118 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Org"];
+                };
+            };
+        };
+    };
+    orgs_leave_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    orgs_members_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Member"][];
+                };
+            };
+        };
+    };
+    orgs_members_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Member"];
+                };
+            };
+        };
+    };
+    orgs_members_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    orgs_members_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedMember"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedMember"];
+                "multipart/form-data": components["schemas"]["PatchedMember"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Member"];
                 };
             };
         };
