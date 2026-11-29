@@ -5,7 +5,7 @@ from zoneinfo import available_timezones
 
 from rest_framework import serializers
 
-from orgs.models import Org, Role
+from orgs.models import Membership, Org, Role
 
 CURRENCY_PATTERN = re.compile(r"[A-Za-z]{3}")
 
@@ -45,4 +45,32 @@ class OrgSerializer(serializers.ModelSerializer[Org]):
         """Accept the name of a time zone only."""
         if value not in available_timezones():
             raise serializers.ValidationError("Use the name of a time zone.")
+        return value
+
+
+class MemberSerializer(serializers.ModelSerializer[Membership]):
+    """Member of an org. Only the role can change."""
+
+    email = serializers.EmailField(source="user.email", read_only=True)
+    first_name = serializers.CharField(source="user.first_name", read_only=True)
+    last_name = serializers.CharField(source="user.last_name", read_only=True)
+
+    class Meta:
+        model = Membership
+        fields = (
+            "id",
+            "email",
+            "first_name",
+            "last_name",
+            "role",
+            "created_at",
+        )
+        read_only_fields = ("id", "created_at")
+
+    def validate_role(self, value: str) -> str:
+        """Reject the role owner. The ownership moves by a transfer only."""
+        if value == Role.OWNER:
+            raise serializers.ValidationError(
+                "Use a transfer of the ownership to make an owner."
+            )
         return value
