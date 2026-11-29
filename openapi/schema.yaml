@@ -41,6 +41,77 @@ paths:
               schema:
                 $ref: '#/components/schemas/Health'
           description: ''
+  /api/v1/orgs/:
+    get:
+      operationId: orgs_list
+      description: List the active orgs of the user with the role of the user in each.
+      tags:
+      - orgs
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Org'
+          description: ''
+  /api/v1/orgs/{org_id}/:
+    get:
+      operationId: orgs_retrieve
+      description: Read an org, or change it as its Owner.
+      parameters:
+      - in: path
+        name: org_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - orgs
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Org'
+          description: ''
+    patch:
+      operationId: orgs_partial_update
+      description: Read an org, or change it as its Owner.
+      parameters:
+      - in: path
+        name: org_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - orgs
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedOrg'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedOrg'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedOrg'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Org'
+          description: ''
 components:
   schemas:
     Config:
@@ -59,6 +130,80 @@ components:
           type: string
       required:
       - status
+    Org:
+      type: object
+      description: Org with the role of the requesting user.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 200
+        currency:
+          type: string
+          maxLength: 3
+        unit_system:
+          $ref: '#/components/schemas/UnitSystemEnum'
+        timezone:
+          type: string
+          maxLength: 64
+        default_location:
+          type: string
+          maxLength: 200
+        role:
+          allOf:
+          - $ref: '#/components/schemas/RoleEnum'
+          readOnly: true
+      required:
+      - id
+      - name
+      - role
+    PatchedOrg:
+      type: object
+      description: Org with the role of the requesting user.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 200
+        currency:
+          type: string
+          maxLength: 3
+        unit_system:
+          $ref: '#/components/schemas/UnitSystemEnum'
+        timezone:
+          type: string
+          maxLength: 64
+        default_location:
+          type: string
+          maxLength: 200
+        role:
+          allOf:
+          - $ref: '#/components/schemas/RoleEnum'
+          readOnly: true
+    RoleEnum:
+      enum:
+      - owner
+      - admin
+      - operator
+      type: string
+      description: |-
+        * `owner` - Owner
+        * `admin` - Admin
+        * `operator` - Operator
+    UnitSystemEnum:
+      enum:
+      - metric
+      - imperial
+      type: string
+      description: |-
+        * `metric` - Metric
+        * `imperial` - Imperial
   securitySchemes:
     cookieAuth:
       type: apiKey
