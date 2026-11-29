@@ -216,3 +216,15 @@ def test_org_change_page_deletes_the_owner_and_promotes_an_admin_in_either_row_o
     response = client.post(reverse("admin:orgs_org_change", args=[org.pk]), data)
     assert response.status_code == 302
     assert list(org.memberships.values_list("user", "role")) == [(other.pk, Role.OWNER)]
+
+
+@pytest.mark.django_db
+def test_org_add_page_labels_the_user_and_role_of_a_member_row() -> None:
+    superuser = User.objects.create_superuser(
+        "root@example.com", password="s3cret-pass"
+    )
+    client = Client()
+    client.force_login(superuser)
+    html = client.get(reverse("admin:orgs_org_add")).content.decode()
+    assert 'for="id_memberships-0-user"' in html
+    assert 'for="id_memberships-0-role"' in html

@@ -39,7 +39,7 @@ class MembershipFormSet(BaseInlineFormSet):  # type: ignore[type-arg]
             raise ValidationError("An organization can have only one owner.")
 
 
-class MembershipInline(admin.TabularInline):  # type: ignore[type-arg]
+class MembershipInline(admin.StackedInline):  # type: ignore[type-arg]
     """Members of an organization, edited on the page of the organization."""
 
     model = Membership
