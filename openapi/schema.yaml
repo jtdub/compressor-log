@@ -44,7 +44,7 @@ paths:
   /api/v1/orgs/:
     get:
       operationId: orgs_list
-      description: List the active orgs of the user with the role of the user in each.
+      description: List the active orgs of the user, or create an org as its Owner.
       tags:
       - orgs
       security:
@@ -57,6 +57,32 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Org'
+          description: ''
+    post:
+      operationId: orgs_create
+      description: List the active orgs of the user, or create an org as its Owner.
+      tags:
+      - orgs
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Org'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Org'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Org'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Org'
           description: ''
   /api/v1/orgs/{org_id}/:
     get:
