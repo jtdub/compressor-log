@@ -1,0 +1,9 @@
+{% extends "account/email/base_message.txt" %}
+
+{% block content %}Someone tried to sign up on compressor-log with this email address: {{ email }}
+
+An account with this address already exists. To set a new password, open this link:
+
+{{ password_reset_url }}
+
+If you did not sign up, ignore this email.{% endblock content %}

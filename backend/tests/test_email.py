@@ -1,8 +1,6 @@
 import importlib
-from collections.abc import Iterator
 from unittest.mock import MagicMock
 
-import pytest
 from django.core import mail
 from django.core.mail import send_mail
 from django.core.mail.backends.smtp import EmailBackend as SmtpBackend
@@ -15,13 +13,6 @@ from core.email import WorkerEmailBackend
 from core.tasks import send_email
 
 LOCMEM = "django.core.mail.backends.locmem.EmailBackend"
-
-
-@pytest.fixture
-def restore_settings_module(monkeypatch: MonkeyPatch) -> Iterator[None]:
-    yield
-    monkeypatch.undo()
-    importlib.reload(config.settings)
 
 
 def test_send_email_sends_one_message_through_worker_backend(

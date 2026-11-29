@@ -1,0 +1,9 @@
+{% extends "account/email/base_message.txt" %}
+
+{% block content %}Someone used this email address on compressor-log: {{ email }}
+
+No account has this address. To sign up, open this link:
+
+{{ signup_url }}
+
+If you did not do this, ignore this email.{% endblock content %}
