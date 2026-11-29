@@ -49,3 +49,11 @@ def test_cookies_are_secure_only_for_an_https_web_address(
     importlib.reload(config.settings)
     assert config.settings.SESSION_COOKIE_SECURE is secure
     assert config.settings.CSRF_COOKIE_SECURE is secure
+
+
+def test_trailing_slash_of_the_web_address_is_removed(
+    monkeypatch: MonkeyPatch, restore_settings_module: None
+) -> None:
+    monkeypatch.setenv("FRONTEND_URL", "https://app.example/")
+    importlib.reload(config.settings)
+    assert config.settings.FRONTEND_URL == "https://app.example"

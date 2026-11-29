@@ -115,7 +115,7 @@ AUTHENTICATION_BACKENDS = [
     "allauth.account.auth_backends.AuthenticationBackend",
 ]
 
-FRONTEND_URL = os.environ.get("FRONTEND_URL") or "http://localhost:5173"
+FRONTEND_URL = (os.environ.get("FRONTEND_URL") or "http://localhost:5173").rstrip("/")
 
 CSRF_TRUSTED_ORIGINS = [FRONTEND_URL]
 

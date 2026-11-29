@@ -107,7 +107,9 @@ def test_logout_ends_the_session_and_a_wrong_password_returns_400(
     make_verified_user()
     wrong = post(client, "auth/login", email="owner@example.com", password="nope")
     assert wrong.status_code == 400
-    post(client, "auth/login", email="owner@example.com", password=PASSWORD)
+    login = post(client, "auth/login", email="owner@example.com", password=PASSWORD)
+    assert login.status_code == 200
+    assert client.get(BASE + "auth/session").status_code == 200
     assert client.delete(BASE + "auth/session").status_code == 401
     assert client.get(BASE + "auth/session").status_code == 401
 
@@ -132,6 +134,23 @@ def test_sign_up_with_a_verified_address_looks_like_a_new_sign_up(
     response = post(client, "auth/signup", email="a@example.com", password=PASSWORD)
     assert response.status_code == 401
     assert User.objects.filter(email="a@example.com").count() == 1
+    assert len(mail.outbox) == 1
+    assert "already exists" in mail.outbox[0].body
+
+
+def test_unknown_address_gets_no_email_while_sign_up_is_closed(
+    client: Client, settings: Settings
+) -> None:
+    settings.SAAS_MODE = False
+    response = post(client, "auth/password/request", email="nobody@example.com")
+    assert response.status_code == 200
+    assert mail.outbox == []
+
+
+def test_unknown_address_gets_the_sign_up_email_while_sign_up_is_open(
+    client: Client,
+) -> None:
+    post(client, "auth/password/request", email="nobody@example.com")
     assert len(mail.outbox) == 1
 
 
