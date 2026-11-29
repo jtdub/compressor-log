@@ -142,10 +142,11 @@ The account API is at `/api/auth/browser/v1/`. It handles sign-up, email verific
 
 ### Tenant data
 
-Each record of an organization holds an `org` and is served under `/api/v1/orgs/<uuid:org_id>/`. The code is in `backend/orgs/tenancy.py`. Follow these rules for each new feature that stores tenant data.
+Each record of an organization holds an `org`. The API serves the record under `/api/v1/orgs/<uuid:org_id>/`. The code is in `backend/orgs/tenancy.py`. Follow these rules for each new feature that stores tenant data.
 
 - Make a tenant model inherit from `OrgScopedModel`.
 - Make a tenant view inherit from `OrgScopedView`.
+- Make a view that reads no tenant record, such as the owner transfer view, inherit from `OrgView`.
 - Put `<uuid:org_id>` in the URL of a tenant view.
 - Do not replace `get_queryset` or `get_object` without `for_org`.
 - Do not replace `perform_create` or `perform_update` without `org=self.org`.
@@ -155,7 +156,7 @@ Each record of an organization holds an `org` and is served under `/api/v1/orgs/
 - Keep the default `write_role = Role.ADMIN` for managed data.
 - Add isolation tests for each endpoint of the feature.
 
-The test in `backend/tests/test_org_routes.py` calls each route with `<uuid:org_id>` as a non-member. It needs no change for a new route.
+The test in `backend/tests/test_org_routes.py` calls each route with `<uuid:org_id>` as a non-member. It needs no change for a new route. The route test does not prove the isolation of a detail route, because the record in the URL does not exist. The isolation tests of the feature prove it.
 
 ## Web
 

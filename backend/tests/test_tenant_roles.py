@@ -216,3 +216,19 @@ def test_field_with_a_plain_queryset_raises_type_error() -> None:
     field = OrgScopedRelatedField(queryset=QuerySet(model=Widget))
     with pytest.raises(TypeError):
         field.get_queryset()
+
+
+@pytest.mark.parametrize("method", ["patch", "put"])
+def test_update_part_with_a_widget_of_b_returns_400_and_keeps_the_widget(
+    method: str, owner_a: User, org_a: Org, org_b: Org, client_for: ClientFor
+) -> None:
+    widget_a = Widget.objects.create(org=org_a, name="widget of A")
+    widget_b = Widget.objects.create(org=org_b, name="widget of B")
+    part = Part.objects.create(org=org_a, name="part", widget=widget_a)
+    url = reverse("part-detail", kwargs={"org_id": org_a.id, "pk": part.pk})
+    body = {"name": "part", "widget": widget_b.pk}
+    response = getattr(client_for(owner_a), method)(url, body, format="json")
+    assert response.status_code == 400
+    part.refresh_from_db()
+    assert part.widget_id == widget_a.pk
+    assert Part.objects.count() == 1
