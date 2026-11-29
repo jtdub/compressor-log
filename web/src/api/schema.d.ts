@@ -85,7 +85,7 @@ export interface components {
         Health: {
             status: string;
         };
-        /** @description Org with the role of the requesting user. */
+        /** @description Org with the role of the user who sends the request. */
         Org: {
             /** Format: uuid */
             readonly id: string;
@@ -96,7 +96,7 @@ export interface components {
             default_location?: string;
             readonly role: components["schemas"]["RoleEnum"];
         };
-        /** @description Org with the role of the requesting user. */
+        /** @description Org with the role of the user who sends the request. */
         PatchedOrg: {
             /** Format: uuid */
             readonly id?: string;

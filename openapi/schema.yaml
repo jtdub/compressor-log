@@ -132,7 +132,7 @@ components:
       - status
     Org:
       type: object
-      description: Org with the role of the requesting user.
+      description: Org with the role of the user who sends the request.
       properties:
         id:
           type: string
@@ -162,7 +162,7 @@ components:
       - role
     PatchedOrg:
       type: object
-      description: Org with the role of the requesting user.
+      description: Org with the role of the user who sends the request.
       properties:
         id:
           type: string

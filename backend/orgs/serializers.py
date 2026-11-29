@@ -11,7 +11,7 @@ CURRENCY_PATTERN = re.compile(r"[A-Za-z]{3}")
 
 
 class OrgSerializer(serializers.ModelSerializer[Org]):
-    """Org with the role of the requesting user."""
+    """Org with the role of the user who sends the request."""
 
     role = serializers.ChoiceField(choices=Role.choices, read_only=True)
 
