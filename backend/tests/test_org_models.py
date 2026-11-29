@@ -176,3 +176,43 @@ def test_org_change_page_moves_the_owner_role_in_either_row_order(
     old_owner.refresh_from_db()
     new_owner.refresh_from_db()
     assert (old_owner.role, new_owner.role) == (Role.ADMIN, Role.OWNER)
+
+
+@pytest.mark.parametrize("old_owner_first", [True, False])
+@pytest.mark.django_db
+def test_org_change_page_deletes_the_owner_and_promotes_an_admin_in_either_row_order(
+    org: Org, user: User, old_owner_first: bool
+) -> None:
+    superuser = User.objects.create_superuser(
+        "root@example.com", password="s3cret-pass"
+    )
+    other = User.objects.create_user("other@example.com")
+    old_owner = Membership.objects.create(org=org, user=user, role=Role.OWNER)
+    new_owner = Membership.objects.create(org=org, user=other, role=Role.ADMIN)
+    rows = [(old_owner, "owner", True), (new_owner, "owner", False)]
+    if not old_owner_first:
+        rows.reverse()
+    data = {
+        "name": org.name,
+        "currency": "USD",
+        "unit_system": "metric",
+        "timezone": "UTC",
+        "default_location": "",
+        "is_active": "on",
+        "memberships-TOTAL_FORMS": "2",
+        "memberships-INITIAL_FORMS": "2",
+        "memberships-MIN_NUM_FORMS": "0",
+        "memberships-MAX_NUM_FORMS": "1000",
+    }
+    for index, (membership, role, delete) in enumerate(rows):
+        data[f"memberships-{index}-id"] = str(membership.pk)
+        data[f"memberships-{index}-org"] = str(org.pk)
+        data[f"memberships-{index}-user"] = str(membership.user_id)
+        data[f"memberships-{index}-role"] = role
+        if delete:
+            data[f"memberships-{index}-DELETE"] = "on"
+    client = Client()
+    client.force_login(superuser)
+    response = client.post(reverse("admin:orgs_org_change", args=[org.pk]), data)
+    assert response.status_code == 302
+    assert list(org.memberships.values_list("user", "role")) == [(other.pk, Role.OWNER)]
