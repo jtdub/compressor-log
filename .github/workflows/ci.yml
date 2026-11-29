@@ -92,6 +92,14 @@ jobs:
       - run: curl -f http://localhost:5173/api/v1/health/
       - run: docker compose exec -T worker celery -A config inspect registered | grep core.ping
       - run: |
+          docker compose exec -T api python manage.py sendtestemail smoke@example.com
+          for attempt in $(seq 1 30); do
+            total="$(curl -s http://localhost:8025/api/v1/messages | python3 -c 'import json,sys; print(json.load(sys.stdin)["total"])')"
+            test "$total" -ge 1 && exit 0
+            sleep 1
+          done
+          exit 1
+      - run: |
           docker compose stop db
           test "$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 http://localhost:8000/api/v1/health/)" = "503"
       - if: failure()
