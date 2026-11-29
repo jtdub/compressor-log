@@ -47,7 +47,10 @@ def test_post_returns_403_when_saas_mode_is_off(
     assert not Org.objects.exists()
 
 
-def test_post_returns_403_without_a_verified_address(client_for: ClientFor) -> None:
+def test_post_returns_403_without_a_verified_address(
+    make_user: MakeUser, client_for: ClientFor
+) -> None:
+    make_user("verified@example.com")
     unverified = User.objects.create_user("u@example.com", password="s3cret-pass")
     EmailAddress.objects.create(user=unverified, email="u@example.com", verified=False)
     bare = User.objects.create_user("b@example.com", password="s3cret-pass")
