@@ -72,6 +72,7 @@ def call(endpoint: str, client: APIClient, org: Org, target: Membership) -> Any:
     url = detail_url(org, target)
     return {
         "list": lambda: client.get(list_url(org)),
+        "get": lambda: client.get(url),
         "patch": lambda: client.patch(url, {"role": "admin"}, format="json"),
         "delete": lambda: client.delete(url),
     }[endpoint]()
@@ -85,6 +86,7 @@ MATRIX = [
     (endpoint, role, status_code)
     for endpoint, statuses in {
         "list": (200, 200, 403, 404),
+        "get": (200, 200, 403, 404),
         "patch": (200, 200, 403, 404),
         "delete": (204, 204, 403, 404),
     }.items()
@@ -114,7 +116,7 @@ def test_each_endpoint_gives_the_status_of_the_role(
     assert call(endpoint, client_for(user), org, target).status_code == status_code
 
 
-@pytest.mark.parametrize("endpoint", ["list", "patch", "delete"])
+@pytest.mark.parametrize("endpoint", ["list", "get", "patch", "delete"])
 def test_each_endpoint_returns_403_for_an_anonymous_request(
     endpoint: str, org: Org, target: Membership
 ) -> None:
@@ -171,7 +173,7 @@ def test_list_holds_no_member_of_another_org(
     assert sorted(emails) == ["both@example.com", "owner-a@example.com"]
 
 
-@pytest.mark.parametrize("method", ["patch", "delete"])
+@pytest.mark.parametrize("method", ["get", "patch", "delete"])
 def test_a_member_of_another_org_through_the_url_of_this_org_returns_404(
     method: str,
     org: Org,
@@ -318,3 +320,16 @@ def test_an_owner_and_an_admin_remove_an_admin_and_an_operator(
     assert not Membership.objects.filter(pk=member.pk).exists()
     assert Membership.objects.filter(pk=bystander.pk).exists()
     assert User.objects.filter(pk=member.user_id).exists()
+
+
+def test_a_get_of_the_owner_or_of_the_own_membership_returns_200(
+    org: Org, member_of: MemberOf, client_for: ClientFor
+) -> None:
+    admin = member_of(org, Role.ADMIN, "admin")
+    owner = owner_of(org)
+    as_admin = client_for(admin.user)
+    as_owner = client_for(owner.user)
+    for client, member in ((as_admin, owner), (as_admin, admin), (as_owner, owner)):
+        response = call("get", client, org, member)
+        assert response.status_code == 200
+        assert response.json()["id"] == str(member.pk)
