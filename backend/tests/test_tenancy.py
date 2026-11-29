@@ -130,6 +130,26 @@ def test_post_with_the_org_of_b_in_the_body_creates_the_row_in_a(
     assert Widget.objects.get(name="new").org == org_a
 
 
+@pytest.mark.parametrize("method", ["patch", "put"])
+def test_update_with_the_org_of_b_in_the_body_keeps_the_row_in_a(
+    method: str,
+    owner_a: User,
+    org_a: Org,
+    org_b: Org,
+    widget_a: Widget,
+    client_for: ClientFor,
+) -> None:
+    response = getattr(client_for(owner_a), method)(
+        detail_url(org_a.id, widget_a),
+        {"name": "moved", "org": str(org_b.id)},
+        format="json",
+    )
+    assert response.status_code == 200
+    widget_a.refresh_from_db()
+    assert widget_a.org == org_a
+    assert not Widget.objects.filter(org=org_b).exists()
+
+
 def test_missing_org_id_returns_404(owner_a: User, client_for: ClientFor) -> None:
     response = client_for(owner_a).get(list_url(uuid.uuid4()))
     assert response.status_code == 404

@@ -17,7 +17,11 @@ class OrgRolePermission(BasePermission):
     """Allow a request when the user holds the role that the view needs."""
 
     def has_permission(self, request: Request, view: APIView) -> bool:
-        """Return True if the member has the role; raise NotFound for a stranger."""
+        """Return True if the member has the role that the view needs.
+
+        Raises:
+            NotFound: If the user is not a member of an active org.
+        """
         if not request.user.is_authenticated:
             return False
         membership = (
@@ -60,7 +64,11 @@ class OrgScopedView[T: Model](OrgView, GenericAPIView[T]):
     """Generic view that reads and writes the rows of one organization."""
 
     def get_queryset(self) -> OrgScopedQuerySet[T]:
-        """Return the rows of the organization; raise TypeError if not scoped."""
+        """Return the rows of the organization.
+
+        Raises:
+            TypeError: If the queryset is not an OrgScopedQuerySet.
+        """
         queryset = super().get_queryset()
         if not isinstance(queryset, OrgScopedQuerySet):
             raise TypeError(
@@ -71,4 +79,8 @@ class OrgScopedView[T: Model](OrgView, GenericAPIView[T]):
 
     def perform_create(self, serializer: BaseSerializer[Any]) -> None:
         """Save the new row in the organization of the URL."""
+        serializer.save(org=self.org)
+
+    def perform_update(self, serializer: BaseSerializer[Any]) -> None:
+        """Save the changed row in the organization of the URL."""
         serializer.save(org=self.org)
