@@ -3,12 +3,20 @@ from collections.abc import Callable, Iterator
 
 import pytest
 from allauth.account.models import EmailAddress
+from django.core.cache import cache
 from pytest import MonkeyPatch
 from rest_framework.test import APIClient
 
 import config.settings
 from accounts.models import User
 from orgs.models import Membership, Org, Role
+
+
+@pytest.fixture(autouse=True)
+def clear_cache() -> Iterator[None]:
+    cache.clear()
+    yield
+    cache.clear()
 
 
 @pytest.fixture
