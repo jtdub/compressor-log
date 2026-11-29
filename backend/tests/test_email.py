@@ -1,4 +1,5 @@
 import importlib
+from collections.abc import Iterator
 from unittest.mock import MagicMock
 
 import pytest
@@ -6,6 +7,7 @@ from django.core import mail
 from django.core.mail import send_mail
 from django.core.mail.backends.smtp import EmailBackend as SmtpBackend
 from pytest import MonkeyPatch
+from pytest_django.fixtures import Settings
 
 import config.settings
 from config import celery_app
@@ -16,13 +18,16 @@ LOCMEM = "django.core.mail.backends.locmem.EmailBackend"
 
 
 @pytest.fixture
-def restore_settings_module() -> object:
+def restore_settings_module(monkeypatch: MonkeyPatch) -> Iterator[None]:
     yield
+    monkeypatch.undo()
     importlib.reload(config.settings)
 
 
-def test_send_email_sends_one_message_through_worker_backend(settings: object) -> None:
-    settings.WORKER_EMAIL_BACKEND = LOCMEM  # type: ignore[attr-defined]
+def test_send_email_sends_one_message_through_worker_backend(
+    settings: Settings,
+) -> None:
+    settings.WORKER_EMAIL_BACKEND = LOCMEM
     sent = send_email.apply(
         kwargs={
             "subject": "Subject",
@@ -71,7 +76,7 @@ def test_send_email_is_a_registered_task() -> None:
 
 
 def test_email_settings_read_the_environment(
-    monkeypatch: MonkeyPatch, restore_settings_module: object
+    monkeypatch: MonkeyPatch, restore_settings_module: None
 ) -> None:
     monkeypatch.setenv("EMAIL_PORT", "2525")
     monkeypatch.setenv("EMAIL_USE_TLS", "true")
@@ -81,9 +86,9 @@ def test_email_settings_read_the_environment(
 
 
 def test_send_mail_with_worker_backend_queues_and_opens_no_smtp_connection(
-    settings: object, monkeypatch: MonkeyPatch
+    settings: Settings, monkeypatch: MonkeyPatch
 ) -> None:
-    settings.EMAIL_BACKEND = "core.email.WorkerEmailBackend"  # type: ignore[attr-defined]
+    settings.EMAIL_BACKEND = "core.email.WorkerEmailBackend"
     delay = MagicMock()
     open_connection = MagicMock()
     monkeypatch.setattr(send_email, "delay", delay)

@@ -94,7 +94,7 @@ jobs:
       - run: |
           docker compose exec -T api python manage.py sendtestemail smoke@example.com
           for attempt in $(seq 1 30); do
-            total="$(curl -s http://localhost:8025/api/v1/messages | python3 -c 'import json,sys; print(json.load(sys.stdin)["total"])')"
+            total="$(curl -s http://localhost:8025/api/v1/messages | python3 -c 'import json,sys; print(json.load(sys.stdin)["total"])' 2>/dev/null)" || total=0
             test "$total" -ge 1 && exit 0
             sleep 1
           done
