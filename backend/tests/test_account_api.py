@@ -33,7 +33,6 @@ urlpatterns = [path("protected/", ProtectedView.as_view())]
 @pytest.fixture(autouse=True)
 def open_account_api(settings: Settings) -> None:
     settings.SAAS_MODE = True
-    settings.ACCOUNT_RATE_LIMITS = False
 
 
 def post(client: Client, route: str, **body: str) -> Any:
