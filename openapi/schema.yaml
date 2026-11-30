@@ -41,6 +41,40 @@ paths:
               schema:
                 $ref: '#/components/schemas/Health'
           description: ''
+  /api/v1/invites/accept/:
+    post:
+      operationId: invites_accept_create
+      description: Make the membership and return the org id and the role.
+      tags:
+      - invites
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InviteAccept'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InviteAccept'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InviteAccept'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InviteAcceptResult'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InviteDenied'
+          description: ''
   /api/v1/invites/lookup/:
     post:
       operationId: invites_lookup_create
@@ -453,6 +487,14 @@ paths:
           description: No response body
 components:
   schemas:
+    CodeEnum:
+      enum:
+      - wrong_account
+      - login_required
+      type: string
+      description: |-
+        * `wrong_account` - wrong_account
+        * `login_required` - login_required
     Config:
       type: object
       description: Describe the response of the config endpoint.
@@ -505,6 +547,52 @@ components:
       - id
       - invited_by_email
       - role
+    InviteAccept:
+      type: object
+      description: Token of an invite link, with the sign-up fields of a new person.
+      properties:
+        token:
+          type: string
+          maxLength: 200
+        password:
+          type: string
+          writeOnly: true
+        first_name:
+          type: string
+          maxLength: 150
+        last_name:
+          type: string
+          maxLength: 150
+      required:
+      - token
+    InviteAcceptResult:
+      type: object
+      description: The org that the person joined and the role of the person in it.
+      properties:
+        org_id:
+          type: string
+          format: uuid
+          readOnly: true
+        role:
+          type: string
+          readOnly: true
+      required:
+      - org_id
+      - role
+    InviteDenied:
+      type: object
+      description: Refusal of an accept, with a code that the web app can read.
+      properties:
+        detail:
+          type: string
+          readOnly: true
+        code:
+          allOf:
+          - $ref: '#/components/schemas/CodeEnum'
+          readOnly: true
+      required:
+      - code
+      - detail
     InviteLookup:
       type: object
       description: Token of an invite link.

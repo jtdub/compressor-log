@@ -38,6 +38,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/invites/accept/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Make the membership and return the org id and the role. */
+        post: operations["invites_accept_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/invites/lookup/": {
         parameters: {
             query?: never;
@@ -218,6 +235,12 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * @description * `wrong_account` - wrong_account
+         *     * `login_required` - login_required
+         * @enum {string}
+         */
+        CodeEnum: "wrong_account" | "login_required";
         /** @description Describe the response of the config endpoint. */
         Config: {
             saas_mode: boolean;
@@ -240,6 +263,24 @@ export interface components {
             readonly created_at: string;
             /** Format: date-time */
             readonly expires_at: string;
+        };
+        /** @description Token of an invite link, with the sign-up fields of a new person. */
+        InviteAccept: {
+            token: string;
+            password?: string;
+            first_name?: string;
+            last_name?: string;
+        };
+        /** @description The org that the person joined and the role of the person in it. */
+        InviteAcceptResult: {
+            /** Format: uuid */
+            readonly org_id: string;
+            readonly role: string;
+        };
+        /** @description Refusal of an accept, with a code that the web app can read. */
+        InviteDenied: {
+            readonly detail: string;
+            readonly code: components["schemas"]["CodeEnum"];
         };
         /** @description Token of an invite link. */
         InviteLookup: {
@@ -368,6 +409,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    invites_accept_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteAccept"];
+                "application/x-www-form-urlencoded": components["schemas"]["InviteAccept"];
+                "multipart/form-data": components["schemas"]["InviteAccept"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteAcceptResult"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteDenied"];
                 };
             };
         };

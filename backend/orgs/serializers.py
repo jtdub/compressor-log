@@ -135,3 +135,30 @@ class InviteLookupResultSerializer(serializers.Serializer[dict[str, object]]):
     email = serializers.EmailField(read_only=True)
     role = serializers.CharField(read_only=True)
     account_exists = serializers.BooleanField(read_only=True)
+
+
+class InviteAcceptSerializer(serializers.Serializer[dict[str, str]]):
+    """Token of an invite link, with the sign-up fields of a new person."""
+
+    token = serializers.CharField(max_length=200)
+    password = serializers.CharField(
+        required=False, write_only=True, trim_whitespace=False
+    )
+    first_name = serializers.CharField(required=False, allow_blank=True, max_length=150)
+    last_name = serializers.CharField(required=False, allow_blank=True, max_length=150)
+
+
+class InviteAcceptResultSerializer(serializers.Serializer[dict[str, object]]):
+    """The org that the person joined and the role of the person in it."""
+
+    org_id = serializers.UUIDField(read_only=True)
+    role = serializers.CharField(read_only=True)
+
+
+class InviteDeniedSerializer(serializers.Serializer[dict[str, str]]):
+    """Refusal of an accept, with a code that the web app can read."""
+
+    detail = serializers.CharField(read_only=True)
+    code = serializers.ChoiceField(
+        choices=["wrong_account", "login_required"], read_only=True
+    )

@@ -7,6 +7,8 @@ from django.db.models import F, QuerySet
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from django.utils.decorators import method_decorator
+from django.views.decorators.csrf import csrf_protect
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.exceptions import NotFound, PermissionDenied
@@ -26,10 +28,19 @@ from rest_framework.views import APIView
 
 from accounts.models import User
 from orgs.exceptions import RuleError
-from orgs.invites import create_invite, find_open_invite, resend_invite
+from orgs.invites import (
+    INVITE_NOT_VALID_TEXT,
+    accept_invite,
+    create_invite,
+    find_open_invite,
+    resend_invite,
+)
 from orgs.models import Invite, Membership, Org, Role
 from orgs.permissions import CanCreateOrg
 from orgs.serializers import (
+    InviteAcceptResultSerializer,
+    InviteAcceptSerializer,
+    InviteDeniedSerializer,
     InviteLookupResultSerializer,
     InviteLookupSerializer,
     InviteSerializer,
@@ -52,7 +63,6 @@ OWNER_LEAVE_TEXT = (
     "Give the ownership to another member with 'Make owner' first."
 )
 OWNER_TRANSFER_TEXT = "The owner already holds the ownership."
-INVITE_NOT_VALID_TEXT = "This invite is not valid."
 
 
 class OrgListCreateView(ListCreateAPIView[Org]):
@@ -245,6 +255,31 @@ class InviteLookupView(APIView):
             "account_exists": User.objects.filter(email__iexact=invite.email).exists(),
         }
         return Response(InviteLookupResultSerializer(result).data)
+
+
+@method_decorator(csrf_protect, name="dispatch")
+class InviteAcceptView(APIView):
+    """Accept an invite with its token. A new person also sets a password."""
+
+    permission_classes = (AllowAny,)
+    throttle_classes = (ScopedRateThrottle,)
+    throttle_scope = "invite_accept"
+
+    @extend_schema(
+        request=InviteAcceptSerializer,
+        responses={200: InviteAcceptResultSerializer, 403: InviteDeniedSerializer},
+    )
+    def post(self, request: Request) -> Response:
+        """Make the membership and return the org id and the role."""
+        serializer = InviteAcceptSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        invite = find_open_invite(data["token"])
+        if invite is None:
+            raise NotFound(INVITE_NOT_VALID_TEXT)
+        membership = accept_invite(request, invite, data)
+        result = {"org_id": membership.org_id, "role": membership.role}
+        return Response(InviteAcceptResultSerializer(result).data)
 
 
 class LeaveView(OrgView):
