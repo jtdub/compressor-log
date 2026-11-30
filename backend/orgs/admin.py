@@ -5,6 +5,7 @@ from typing import Any
 from django.contrib import admin
 from django.core.exceptions import ValidationError
 from django.forms import BaseInlineFormSet
+from django.http import HttpRequest
 
 from orgs.models import Invite, Membership, Org, Role
 
@@ -63,3 +64,7 @@ class InviteAdmin(admin.ModelAdmin):  # type: ignore[type-arg]
     list_display = ("email", "org", "role", "expires_at", "accepted_at", "revoked_at")
     search_fields = ("email",)
     exclude = ("token_hash",)
+
+    def has_add_permission(self, request: HttpRequest) -> bool:
+        """Refuse to add an invite by hand. The API makes the token hash."""
+        return False
