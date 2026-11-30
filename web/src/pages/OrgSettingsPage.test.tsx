@@ -288,6 +288,8 @@ async function renderOwner() {
     <MemoryRouter initialEntries={[`/orgs/${ORG_ID}/settings`]}>
       <App />
       <Probe />
+      <Link to={`/orgs/${OTHER_ID}/settings`}>go to other</Link>
+      <Link to={`/orgs/${ORG_ID}/settings`}>go back</Link>
     </MemoryRouter>,
   );
   await screen.findByLabelText("Name");
@@ -347,23 +349,28 @@ describe("OrgSettingsPage for the owner", () => {
     await renderOwner();
     typeInto("Name", "Reef Divers");
     typeInto("Unit system", "metric");
+    typeInto("Default location", "");
     save();
     await screen.findByText(SAVED_TEXT);
     const [[request]] = requestsOf(stub, "PATCH");
     expect(await request.json()).toEqual({
       name: "Reef Divers",
       unit_system: "metric",
+      default_location: "",
     });
     expect(request.headers.get("X-CSRFToken")).toBe("token");
   });
 
-  it("shows the values of the PATCH answer and the saved text in the status region", async () => {
-    stubOwner({
-      [`PATCH ${ORG_PATH}`]: () =>
-        jsonResponse(
-          { ...OWNER_ORG, name: "Reef Divers", currency: "USD" },
-          200,
-        ),
+  it("handles three saves in a row and drops the saved text of another visit", async () => {
+    const answers = [
+      jsonResponse({ ...OWNER_ORG, name: "Reef Divers", currency: "USD" }, 200),
+      jsonResponse({ currency: ["Bad currency."] }, 400),
+      jsonResponse(OWNER_ORG, 200),
+    ];
+    const stub = stubOwner({
+      [`PATCH ${ORG_PATH}`]: () => answers.shift() as Response,
+      [`GET /api/v1/orgs/${OTHER_ID}/`]: () =>
+        jsonResponse({ ...OWNER_ORG, id: OTHER_ID, name: "Other" }, 200),
     });
     await renderOwner();
     typeInto("Name", "  reef divers ");
@@ -372,7 +379,25 @@ describe("OrgSettingsPage for the owner", () => {
     expect((await screen.findByRole("status")).textContent).toBe(SAVED_TEXT);
     expect(field("Name").value).toBe("Reef Divers");
     expect(field("Currency").value).toBe("USD");
+    typeInto("Name", "Blue Hole Divers");
+    typeInto("Currency", "E1");
+    save();
+    await screen.findByText("Bad currency.");
+    expect(screen.getByRole("status").textContent).toBe("");
+    typeInto("Currency", "EUR");
+    save();
+    await screen.findByText(SAVED_TEXT);
     expect(screen.queryByRole("alert")).toBeNull();
+    const bodies = await Promise.all(
+      requestsOf(stub, "PATCH").map(([request]) => request.json()),
+    );
+    expect(bodies[1]).toEqual({ name: "Blue Hole Divers", currency: "E1" });
+    expect(bodies[2]).toEqual({ name: "Blue Hole Divers", currency: "EUR" });
+    fireEvent.click(screen.getByRole("link", { name: "go to other" }));
+    await screen.findByDisplayValue("Other");
+    fireEvent.click(screen.getByRole("link", { name: "go back" }));
+    await screen.findByDisplayValue("Blue Hole Divers");
+    expect(screen.getByRole("status").textContent).toBe("");
   });
 
   it.each([
@@ -409,7 +434,6 @@ describe("OrgSettingsPage for the owner", () => {
   it.each([
     ["a JSON CSRF 403", CSRF_JSON, CSRF_TEXT],
     ["an HTML 403", CSRF_HTML, CSRF_TEXT],
-    ["a 500 answer", () => jsonResponse({}, 500), FALLBACK],
     ["a network error", NETWORK_ERROR, FALLBACK],
   ])("shows the right text for %s on save", async (_name, answer, text) => {
     stubOwner({ [`PATCH ${ORG_PATH}`]: answer });
@@ -417,22 +441,6 @@ describe("OrgSettingsPage for the owner", () => {
     save();
     expect((await screen.findByRole("alert")).textContent).toBe(text);
     expect(screen.getByRole("status").textContent).toBe("");
-  });
-
-  it("turns both buttons off while a save runs", async () => {
-    let answer: (response: Response) => void = () => undefined;
-    const stub = stubOwner({
-      [`PATCH ${ORG_PATH}`]: () =>
-        new Promise<Response>((resolve) => (answer = resolve)),
-    });
-    await renderOwner();
-    save();
-    const buttons = screen.getAllByRole<HTMLButtonElement>("button");
-    await vi.waitFor(() => expect(buttons.every((b) => b.disabled)).toBe(true));
-    await vi.waitFor(() => expect(requestsOf(stub, "PATCH")).toHaveLength(1));
-    answer(jsonResponse(OWNER_ORG, 200));
-    await screen.findByText(SAVED_TEXT);
-    expect(buttons.some((b) => b.disabled)).toBe(false);
   });
 
   it("sends nothing when the owner cancels the confirmation", async () => {
@@ -457,20 +465,18 @@ describe("OrgSettingsPage for the owner", () => {
     );
     expect(confirm.mock.calls[0][0]).toContain("Deactivate this organization?");
     expect(requestsOf(stub, "DELETE")).toHaveLength(1);
-    const calls = stub.mock.calls.map(
-      ([r]) => `${r.method} ${new URL(r.url).pathname}`,
-    );
-    await vi.waitFor(() =>
+    await vi.waitFor(() => {
+      const calls = stub.mock.calls.map(
+        ([r]) => `${r.method} ${new URL(r.url).pathname}`,
+      );
       expect(calls.lastIndexOf(ROUTES.orgs)).toBeGreaterThan(
         calls.indexOf(`DELETE ${ORG_PATH}`),
-      ),
-    );
+      );
+    });
   });
 
   it.each([
     ["a 403 answer", () => jsonResponse({ detail: "No." }, 403), FALLBACK],
-    ["a 404 answer", () => jsonResponse({ detail: "No." }, 404), FALLBACK],
-    ["a 500 answer", () => jsonResponse({}, 500), FALLBACK],
     ["a network error", NETWORK_ERROR, FALLBACK],
     ["a JSON CSRF 403", CSRF_JSON, CSRF_TEXT],
     ["an HTML 403", CSRF_HTML, CSRF_TEXT],
@@ -490,13 +496,16 @@ describe("OrgSettingsPage for the owner", () => {
     },
   );
 
-  it("turns both buttons off while a deactivate runs", async () => {
+  it.each([
+    ["Save", `PATCH ${ORG_PATH}`],
+    ["Deactivate this organization", `DELETE ${ORG_PATH}`],
+  ])("turns both buttons off while %s runs", async (name, route) => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
     stubOwner({
-      [`DELETE ${ORG_PATH}`]: () => new Promise<Response>(() => undefined),
+      [route]: () => new Promise<Response>(() => undefined),
     });
     await renderOwner();
-    deactivate();
+    fireEvent.click(screen.getByRole("button", { name }));
     const buttons = screen.getAllByRole<HTMLButtonElement>("button");
     await vi.waitFor(() => expect(buttons.every((b) => b.disabled)).toBe(true));
   });

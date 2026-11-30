@@ -201,7 +201,10 @@ function OrgSettings({ orgId }: { orgId: string }) {
   const [saved, setSaved] = useState<{ orgId: string; text: string } | null>(
     null,
   );
-  const savedText = saved?.orgId === orgId ? saved.text : "";
+  if (saved && saved.orgId !== orgId) {
+    setSaved(null);
+  }
+  const savedText = saved?.text ?? "";
   const statusText =
     org.status === "loading" ? "Loading the organization." : savedText;
   return (
