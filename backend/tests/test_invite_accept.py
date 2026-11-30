@@ -109,35 +109,34 @@ def test_a_missing_or_weak_password_returns_400_on_password_and_makes_no_user(
     assert invite.accepted_at is None
 
 
-def test_an_address_with_an_account_and_no_login_returns_403_login_required(
-    url: str, org: Org, invite: Invite, make_user: MakeUser
-) -> None:
-    make_user(GUEST)
-    response = accept(APIClient(), url, password=STRONG)
-    assert response.status_code == 403
-    assert response.json()["code"] == "login_required"
-    assert response.json()["detail"]
-    assert membership_count(org) == 1
-
-
-@pytest.mark.parametrize("account_exists", [True, False])
-def test_a_login_with_another_address_returns_403_wrong_account_and_keeps_the_session(
+@pytest.mark.parametrize(
+    ("logged_in", "account_exists", "code"),
+    [
+        (False, True, "login_required"),
+        (True, True, "wrong_account"),
+        (True, False, "wrong_account"),
+    ],
+)
+def test_a_refused_accept_returns_403_with_a_code_and_changes_nothing(
     url: str,
     org: Org,
     invite: Invite,
     make_user: MakeUser,
+    logged_in: bool,
     account_exists: bool,
+    code: str,
 ) -> None:
     if account_exists:
         make_user(GUEST)
     client = APIClient()
-    client.force_login(make_user("other@example.com"))
+    if logged_in:
+        client.force_login(make_user("other@example.com"))
     users_before = User.objects.count()
     response = accept(client, url)
     assert response.status_code == 403
-    assert response.json()["code"] == "wrong_account"
+    assert response.json()["code"] == code
     assert response.json()["detail"]
-    assert session_email(client) == "other@example.com"
+    assert session_email(client) == ("other@example.com" if logged_in else None)
     assert User.objects.count() == users_before
     assert membership_count(org) == 1
     invite.refresh_from_db()
