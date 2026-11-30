@@ -9,6 +9,15 @@ export const FALLBACK_TEXT = "The request failed. Try again.";
 export const CSRF_FAILED_TEXT =
   "Your session expired. Reload the page and try again.";
 
+/** Return true for a 403 body that is a CSRF failure: a JSON detail that starts with "CSRF Failed", or a body that is not JSON. */
+export function isCsrfFailure(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) {
+    return true;
+  }
+  const { detail } = error as { detail?: unknown };
+  return typeof detail === "string" && detail.startsWith("CSRF Failed");
+}
+
 type Body = Record<string, unknown>;
 
 function isBody(value: unknown): value is Body {

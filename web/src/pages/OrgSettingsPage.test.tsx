@@ -1,5 +1,10 @@
-import { cleanup, render, screen } from "@testing-library/react";
-import { Link, MemoryRouter } from "react-router";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  Link,
+  MemoryRouter,
+  useLocation,
+  useNavigationType,
+} from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import App from "../App";
@@ -111,7 +116,7 @@ describe("OrgSettingsPage", () => {
     expect(valueOf("Default location")).toBe("Not set");
   });
 
-  it.each(["owner", "admin", "operator"])(
+  it.each(["admin", "operator"])(
     "shows no edit control and no deactivate button for the role %s",
     async (role) => {
       stubOrg(() => jsonResponse(orgBody({ role }), 200));
@@ -242,5 +247,257 @@ describe("OrgSettingsPage", () => {
     expect(localStorage.length).toBe(0);
     expect(sessionStorage.length).toBe(0);
     spies.forEach((spy) => expect(spy).not.toHaveBeenCalled());
+  });
+});
+
+const CSRF_TEXT = "Your session expired. Reload the page and try again.";
+const SAVED_TEXT = "The settings are saved.";
+const ORG_PATH = `/api/v1/orgs/${ORG_ID}/`;
+const OWNER_ORG = orgBody({ role: "owner" });
+const CSRF_JSON = () => jsonResponse({ detail: "CSRF Failed: bad." }, 403);
+const CSRF_HTML = () =>
+  new Response("<h1>Forbidden</h1>", {
+    status: 403,
+    headers: { "Content-Type": "text/html" },
+  });
+const NETWORK_ERROR = () => {
+  throw new TypeError("Failed to fetch");
+};
+
+function Probe() {
+  const location = useLocation();
+  const type = useNavigationType();
+  return <p data-testid="path">{`${location.pathname} ${type}`}</p>;
+}
+
+type Handler = () => Response | Promise<Response>;
+
+function stubOwner(extra: Record<string, Handler> = {}) {
+  return stubRoutes({
+    [ROUTES.session]: () => userSession("owner@example.com"),
+    [`GET ${ORG_PATH}`]: () => jsonResponse(OWNER_ORG, 200),
+    [ROUTES.health]: () => jsonResponse({ status: "ok" }, 200),
+    [ROUTES.config]: () => jsonResponse({ saas_mode: true }, 200),
+    [ROUTES.orgs]: () => jsonResponse([], 200),
+    ...extra,
+  });
+}
+
+async function renderOwner() {
+  render(
+    <MemoryRouter initialEntries={[`/orgs/${ORG_ID}/settings`]}>
+      <App />
+      <Probe />
+    </MemoryRouter>,
+  );
+  await screen.findByLabelText("Name");
+}
+
+function typeInto(label: string, value: string) {
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+}
+
+function field(label: string) {
+  return screen.getByLabelText<HTMLInputElement>(label);
+}
+
+function save() {
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+}
+
+function deactivate() {
+  fireEvent.click(
+    screen.getByRole("button", { name: "Deactivate this organization" }),
+  );
+}
+
+function requestsOf(stub: ReturnType<typeof stubOwner>, method: string) {
+  return stub.mock.calls.filter(([request]) => request.method === method);
+}
+
+describe("OrgSettingsPage for the owner", () => {
+  beforeEach(() => setCsrfCookie("token"));
+
+  afterEach(() => {
+    cleanup();
+    setCsrfCookie(null);
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("shows a form with the five values and a Save button", async () => {
+    stubOwner();
+    await renderOwner();
+    expect(field("Name").value).toBe("Blue Hole Divers");
+    expect(field("Currency").value).toBe("EUR");
+    expect(field("Unit system").value).toBe("imperial");
+    expect(field("Time zone").value).toBe("Europe/Malta");
+    expect(field("Default location").value).toBe("Gozo");
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
+      "Metric",
+      "Imperial",
+    ]);
+    expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
+  });
+
+  it("sends only the changed values with PATCH", async () => {
+    const stub = stubOwner({
+      [`PATCH ${ORG_PATH}`]: () => jsonResponse(OWNER_ORG, 200),
+    });
+    await renderOwner();
+    typeInto("Name", "Reef Divers");
+    typeInto("Unit system", "metric");
+    save();
+    await screen.findByText(SAVED_TEXT);
+    const [[request]] = requestsOf(stub, "PATCH");
+    expect(await request.json()).toEqual({
+      name: "Reef Divers",
+      unit_system: "metric",
+    });
+    expect(request.headers.get("X-CSRFToken")).toBe("token");
+  });
+
+  it("shows the values of the PATCH answer and the saved text in the status region", async () => {
+    stubOwner({
+      [`PATCH ${ORG_PATH}`]: () =>
+        jsonResponse(
+          { ...OWNER_ORG, name: "Reef Divers", currency: "USD" },
+          200,
+        ),
+    });
+    await renderOwner();
+    typeInto("Name", "  reef divers ");
+    typeInto("Currency", "usd");
+    save();
+    expect((await screen.findByRole("status")).textContent).toBe(SAVED_TEXT);
+    expect(field("Name").value).toBe("Reef Divers");
+    expect(field("Currency").value).toBe("USD");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it.each([
+    ["name", "Name"],
+    ["currency", "Currency"],
+    ["unit_system", "Unit system"],
+    ["timezone", "Time zone"],
+    ["default_location", "Default location"],
+  ])("shows the 400 error of %s next to its field", async (key, label) => {
+    stubOwner({
+      [`PATCH ${ORG_PATH}`]: () => jsonResponse({ [key]: ["Bad value."] }, 400),
+    });
+    await renderOwner();
+    typeInto("Default location", "Typed");
+    save();
+    const alert = await screen.findByText("Bad value.");
+    expect(alert.getAttribute("role")).toBe("alert");
+    expect(field(label).getAttribute("aria-describedby")).toBe(alert.id);
+    expect(field("Default location").value).toBe("Typed");
+    expect(screen.getByRole("status").textContent).toBe("");
+  });
+
+  it("shows an error of a field that the form does not show as a form error", async () => {
+    stubOwner({
+      [`PATCH ${ORG_PATH}`]: () =>
+        jsonResponse({ role: ["Not allowed."] }, 400),
+    });
+    await renderOwner();
+    save();
+    expect((await screen.findByRole("alert")).textContent).toBe("Not allowed.");
+    expect(field("Name").getAttribute("aria-describedby")).toBeNull();
+  });
+
+  it.each([
+    ["a JSON CSRF 403", CSRF_JSON, CSRF_TEXT],
+    ["an HTML 403", CSRF_HTML, CSRF_TEXT],
+    ["a 500 answer", () => jsonResponse({}, 500), FALLBACK],
+    ["a network error", NETWORK_ERROR, FALLBACK],
+  ])("shows the right text for %s on save", async (_name, answer, text) => {
+    stubOwner({ [`PATCH ${ORG_PATH}`]: answer });
+    await renderOwner();
+    save();
+    expect((await screen.findByRole("alert")).textContent).toBe(text);
+    expect(screen.getByRole("status").textContent).toBe("");
+  });
+
+  it("turns both buttons off while a save runs", async () => {
+    let answer: (response: Response) => void = () => undefined;
+    const stub = stubOwner({
+      [`PATCH ${ORG_PATH}`]: () =>
+        new Promise<Response>((resolve) => (answer = resolve)),
+    });
+    await renderOwner();
+    save();
+    const buttons = screen.getAllByRole<HTMLButtonElement>("button");
+    await vi.waitFor(() => expect(buttons.every((b) => b.disabled)).toBe(true));
+    await vi.waitFor(() => expect(requestsOf(stub, "PATCH")).toHaveLength(1));
+    answer(jsonResponse(OWNER_ORG, 200));
+    await screen.findByText(SAVED_TEXT);
+    expect(buttons.some((b) => b.disabled)).toBe(false);
+  });
+
+  it("sends nothing when the owner cancels the confirmation", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const stub = stubOwner();
+    await renderOwner();
+    deactivate();
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(requestsOf(stub, "DELETE")).toHaveLength(0);
+    expect(screen.getByTestId("path").textContent).toContain("/settings");
+  });
+
+  it("calls DELETE after the confirmation and replaces the page with the home page", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    const stub = stubOwner({
+      [`DELETE ${ORG_PATH}`]: () => new Response(null, { status: 204 }),
+    });
+    await renderOwner();
+    deactivate();
+    await vi.waitFor(() =>
+      expect(screen.getByTestId("path").textContent).toBe("/ REPLACE"),
+    );
+    expect(confirm.mock.calls[0][0]).toContain("Deactivate this organization?");
+    expect(requestsOf(stub, "DELETE")).toHaveLength(1);
+    const calls = stub.mock.calls.map(
+      ([r]) => `${r.method} ${new URL(r.url).pathname}`,
+    );
+    await vi.waitFor(() =>
+      expect(calls.lastIndexOf(ROUTES.orgs)).toBeGreaterThan(
+        calls.indexOf(`DELETE ${ORG_PATH}`),
+      ),
+    );
+  });
+
+  it.each([
+    ["a 403 answer", () => jsonResponse({ detail: "No." }, 403), FALLBACK],
+    ["a 404 answer", () => jsonResponse({ detail: "No." }, 404), FALLBACK],
+    ["a 500 answer", () => jsonResponse({}, 500), FALLBACK],
+    ["a network error", NETWORK_ERROR, FALLBACK],
+    ["a JSON CSRF 403", CSRF_JSON, CSRF_TEXT],
+    ["an HTML 403", CSRF_HTML, CSRF_TEXT],
+  ])(
+    "stays on the page after %s on deactivate",
+    async (_name, answer, text) => {
+      vi.spyOn(window, "confirm").mockReturnValue(true);
+      stubOwner({ [`DELETE ${ORG_PATH}`]: answer });
+      await renderOwner();
+      deactivate();
+      expect((await screen.findByRole("alert")).textContent).toBe(text);
+      expect(screen.getByTestId("path").textContent).toContain("/settings");
+      expect(
+        screen.getByRole<HTMLButtonElement>("button", { name: "Save" })
+          .disabled,
+      ).toBe(false);
+    },
+  );
+
+  it("turns both buttons off while a deactivate runs", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    stubOwner({
+      [`DELETE ${ORG_PATH}`]: () => new Promise<Response>(() => undefined),
+    });
+    await renderOwner();
+    deactivate();
+    const buttons = screen.getAllByRole<HTMLButtonElement>("button");
+    await vi.waitFor(() => expect(buttons.every((b) => b.disabled)).toBe(true));
   });
 });
