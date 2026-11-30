@@ -185,4 +185,3 @@ def test_put_and_post_return_405(org: Org, client_for: ClientFor) -> None:
     assert owner.put(detail_url(org), body, format="json").status_code == 405
     assert owner.post(detail_url(org), body, format="json").status_code == 405
     assert owner.delete(detail_url(org)).status_code == 405
-    assert owner.post(LIST_URL, body, format="json").status_code == 405

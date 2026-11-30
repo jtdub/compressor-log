@@ -45,10 +45,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description List the active orgs of the user with the role of the user in each. */
+        /** @description List the active orgs of the user, or create an org as its Owner. */
         get: operations["orgs_list"];
         put?: never;
-        post?: never;
+        /** @description List the active orgs of the user, or create an org as its Owner. */
+        post: operations["orgs_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -190,6 +191,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Org"][];
+                };
+            };
+        };
+    };
+    orgs_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Org"];
+                "application/x-www-form-urlencoded": components["schemas"]["Org"];
+                "multipart/form-data": components["schemas"]["Org"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Org"];
                 };
             };
         };
