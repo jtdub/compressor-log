@@ -255,8 +255,7 @@ export interface components {
             readonly id: string;
             /** Format: email */
             email: string;
-            /** @description Use admin or operator. */
-            role: string;
+            role: components["schemas"]["InviteRoleEnum"];
             /** Format: email */
             readonly invited_by_email: string | null;
             /** Format: date-time */
@@ -265,7 +264,7 @@ export interface components {
             readonly expires_at: string;
         };
         /** @description Token of an invite link, with the sign-up fields of a new person. */
-        InviteAccept: {
+        InviteAcceptRequest: {
             token: string;
             password?: string;
             first_name?: string;
@@ -283,7 +282,7 @@ export interface components {
             readonly code: components["schemas"]["CodeEnum"];
         };
         /** @description Token of an invite link. */
-        InviteLookup: {
+        InviteLookupRequest: {
             token: string;
         };
         /** @description What a person sees about an open invite before the person accepts it. */
@@ -294,6 +293,18 @@ export interface components {
             readonly role: string;
             readonly account_exists: boolean;
         };
+        /** @description Invite of an org. The client sets the email and the role only. */
+        InviteRequest: {
+            /** Format: email */
+            email: string;
+            role: components["schemas"]["InviteRoleEnum"];
+        };
+        /**
+         * @description * `admin` - Admin
+         *     * `operator` - Operator
+         * @enum {string}
+         */
+        InviteRoleEnum: "admin" | "operator";
         /** @description Member of an org. Only the role can change. */
         Member: {
             /** Format: uuid */
@@ -317,28 +328,25 @@ export interface components {
             default_location?: string;
             readonly role: components["schemas"]["RoleEnum"];
         };
+        /** @description Org with the role of the user who sends the request. */
+        OrgRequest: {
+            name: string;
+            currency?: string;
+            unit_system?: components["schemas"]["UnitSystemEnum"];
+            timezone?: string;
+            default_location?: string;
+        };
         /** @description Member of an org. Only the role can change. */
-        PatchedMember: {
-            /** Format: uuid */
-            readonly id?: string;
-            /** Format: email */
-            readonly email?: string;
-            readonly first_name?: string;
-            readonly last_name?: string;
+        PatchedMemberRequest: {
             role?: components["schemas"]["RoleEnum"];
-            /** Format: date-time */
-            readonly created_at?: string;
         };
         /** @description Org with the role of the user who sends the request. */
-        PatchedOrg: {
-            /** Format: uuid */
-            readonly id?: string;
+        PatchedOrgRequest: {
             name?: string;
             currency?: string;
             unit_system?: components["schemas"]["UnitSystemEnum"];
             timezone?: string;
             default_location?: string;
-            readonly role?: components["schemas"]["RoleEnum"];
         };
         /**
          * @description * `owner` - Owner
@@ -348,7 +356,7 @@ export interface components {
          */
         RoleEnum: "owner" | "admin" | "operator";
         /** @description Membership that receives the ownership. */
-        Transfer: {
+        TransferRequest: {
             /** Format: uuid */
             member_id: string;
         };
@@ -422,9 +430,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["InviteAccept"];
-                "application/x-www-form-urlencoded": components["schemas"]["InviteAccept"];
-                "multipart/form-data": components["schemas"]["InviteAccept"];
+                "application/json": components["schemas"]["InviteAcceptRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["InviteAcceptRequest"];
+                "multipart/form-data": components["schemas"]["InviteAcceptRequest"];
             };
         };
         responses: {
@@ -455,9 +463,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["InviteLookup"];
-                "application/x-www-form-urlencoded": components["schemas"]["InviteLookup"];
-                "multipart/form-data": components["schemas"]["InviteLookup"];
+                "application/json": components["schemas"]["InviteLookupRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["InviteLookupRequest"];
+                "multipart/form-data": components["schemas"]["InviteLookupRequest"];
             };
         };
         responses: {
@@ -499,9 +507,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Org"];
-                "application/x-www-form-urlencoded": components["schemas"]["Org"];
-                "multipart/form-data": components["schemas"]["Org"];
+                "application/json": components["schemas"]["OrgRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["OrgRequest"];
+                "multipart/form-data": components["schemas"]["OrgRequest"];
             };
         };
         responses: {
@@ -567,9 +575,9 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["PatchedOrg"];
-                "application/x-www-form-urlencoded": components["schemas"]["PatchedOrg"];
-                "multipart/form-data": components["schemas"]["PatchedOrg"];
+                "application/json": components["schemas"]["PatchedOrgRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedOrgRequest"];
+                "multipart/form-data": components["schemas"]["PatchedOrgRequest"];
             };
         };
         responses: {
@@ -615,9 +623,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Invite"];
-                "application/x-www-form-urlencoded": components["schemas"]["Invite"];
-                "multipart/form-data": components["schemas"]["Invite"];
+                "application/json": components["schemas"]["InviteRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["InviteRequest"];
+                "multipart/form-data": components["schemas"]["InviteRequest"];
             };
         };
         responses: {
@@ -769,9 +777,9 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["PatchedMember"];
-                "application/x-www-form-urlencoded": components["schemas"]["PatchedMember"];
-                "multipart/form-data": components["schemas"]["PatchedMember"];
+                "application/json": components["schemas"]["PatchedMemberRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedMemberRequest"];
+                "multipart/form-data": components["schemas"]["PatchedMemberRequest"];
             };
         };
         responses: {
@@ -796,9 +804,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Transfer"];
-                "application/x-www-form-urlencoded": components["schemas"]["Transfer"];
-                "multipart/form-data": components["schemas"]["Transfer"];
+                "application/json": components["schemas"]["TransferRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["TransferRequest"];
+                "multipart/form-data": components["schemas"]["TransferRequest"];
             };
         };
         responses: {

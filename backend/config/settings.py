@@ -170,6 +170,11 @@ SPECTACULAR_SETTINGS = {
     "SERVE_INCLUDE_SCHEMA": False,
     "SERVE_PERMISSIONS": ["rest_framework.permissions.AllowAny"],
     "SCHEMA_PATH_PREFIX": "/api/v[0-9]",
+    "COMPONENT_SPLIT_REQUEST": True,
+    "ENUM_NAME_OVERRIDES": {
+        "InviteRoleEnum": "orgs.serializers.INVITE_ROLE_CHOICES",
+        "RoleEnum": "orgs.models.Role",
+    },
 }
 
 SAAS_MODE = env_bool("SAAS_MODE", False)

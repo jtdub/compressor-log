@@ -16,3 +16,17 @@ def test_docs_page_returns_200(client: Client) -> None:
 def test_schema_has_no_basic_auth_scheme(client: Client) -> None:
     schemes = client.get("/api/schema/?format=json").json()["components"]
     assert "basicAuth" not in schemes.get("securitySchemes", {})
+
+
+def test_schema_gives_the_invite_role_its_own_enum_and_splits_requests(
+    client: Client,
+) -> None:
+    schemas = client.get("/api/schema/?format=json").json()["components"]["schemas"]
+    assert schemas["InviteRoleEnum"]["enum"] == ["admin", "operator"]
+    assert schemas["RoleEnum"]["enum"] == ["owner", "admin", "operator"]
+    invite = schemas["InviteRequest"]
+    assert invite["properties"]["role"] == {
+        "$ref": "#/components/schemas/InviteRoleEnum"
+    }
+    assert "role" in invite["required"]
+    assert "id" not in invite["properties"]

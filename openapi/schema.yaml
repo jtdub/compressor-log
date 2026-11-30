@@ -51,13 +51,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/InviteAccept'
+              $ref: '#/components/schemas/InviteAcceptRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/InviteAccept'
+              $ref: '#/components/schemas/InviteAcceptRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/InviteAccept'
+              $ref: '#/components/schemas/InviteAcceptRequest'
         required: true
       security:
       - cookieAuth: []
@@ -86,13 +86,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/InviteLookup'
+              $ref: '#/components/schemas/InviteLookupRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/InviteLookup'
+              $ref: '#/components/schemas/InviteLookupRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/InviteLookup'
+              $ref: '#/components/schemas/InviteLookupRequest'
         required: true
       security:
       - {}
@@ -129,13 +129,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Org'
+              $ref: '#/components/schemas/OrgRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/Org'
+              $ref: '#/components/schemas/OrgRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/Org'
+              $ref: '#/components/schemas/OrgRequest'
         required: true
       security:
       - cookieAuth: []
@@ -184,13 +184,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PatchedOrg'
+              $ref: '#/components/schemas/PatchedOrgRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/PatchedOrg'
+              $ref: '#/components/schemas/PatchedOrgRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/PatchedOrg'
+              $ref: '#/components/schemas/PatchedOrgRequest'
       security:
       - cookieAuth: []
       responses:
@@ -259,13 +259,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Invite'
+              $ref: '#/components/schemas/InviteRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/Invite'
+              $ref: '#/components/schemas/InviteRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/Invite'
+              $ref: '#/components/schemas/InviteRequest'
         required: true
       security:
       - cookieAuth: []
@@ -416,13 +416,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PatchedMember'
+              $ref: '#/components/schemas/PatchedMemberRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/PatchedMember'
+              $ref: '#/components/schemas/PatchedMemberRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/PatchedMember'
+              $ref: '#/components/schemas/PatchedMemberRequest'
       security:
       - cookieAuth: []
       responses:
@@ -472,13 +472,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Transfer'
+              $ref: '#/components/schemas/TransferRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/Transfer'
+              $ref: '#/components/schemas/TransferRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/Transfer'
+              $ref: '#/components/schemas/TransferRequest'
         required: true
       security:
       - cookieAuth: []
@@ -524,9 +524,7 @@ components:
           format: email
           maxLength: 254
         role:
-          type: string
-          description: Use admin or operator.
-          maxLength: 8
+          $ref: '#/components/schemas/InviteRoleEnum'
         invited_by_email:
           type: string
           format: email
@@ -547,16 +545,18 @@ components:
       - id
       - invited_by_email
       - role
-    InviteAccept:
+    InviteAcceptRequest:
       type: object
       description: Token of an invite link, with the sign-up fields of a new person.
       properties:
         token:
           type: string
+          minLength: 1
           maxLength: 200
         password:
           type: string
           writeOnly: true
+          minLength: 1
         first_name:
           type: string
           maxLength: 150
@@ -593,12 +593,13 @@ components:
       required:
       - code
       - detail
-    InviteLookup:
+    InviteLookupRequest:
       type: object
       description: Token of an invite link.
       properties:
         token:
           type: string
+          minLength: 1
           maxLength: 200
       required:
       - token
@@ -625,6 +626,28 @@ components:
       - email
       - org_name
       - role
+    InviteRequest:
+      type: object
+      description: Invite of an org. The client sets the email and the role only.
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+          maxLength: 254
+        role:
+          $ref: '#/components/schemas/InviteRoleEnum'
+      required:
+      - email
+      - role
+    InviteRoleEnum:
+      enum:
+      - admin
+      - operator
+      type: string
+      description: |-
+        * `admin` - Admin
+        * `operator` - Operator
     Member:
       type: object
       description: Member of an org. Only the role can change.
@@ -686,56 +709,56 @@ components:
       - id
       - name
       - role
-    PatchedMember:
-      type: object
-      description: Member of an org. Only the role can change.
-      properties:
-        id:
-          type: string
-          format: uuid
-          readOnly: true
-        email:
-          type: string
-          format: email
-          readOnly: true
-        first_name:
-          type: string
-          readOnly: true
-        last_name:
-          type: string
-          readOnly: true
-        role:
-          $ref: '#/components/schemas/RoleEnum'
-        created_at:
-          type: string
-          format: date-time
-          readOnly: true
-    PatchedOrg:
+    OrgRequest:
       type: object
       description: Org with the role of the user who sends the request.
       properties:
-        id:
-          type: string
-          format: uuid
-          readOnly: true
         name:
           type: string
+          minLength: 1
           maxLength: 200
         currency:
           type: string
+          minLength: 1
           maxLength: 3
         unit_system:
           $ref: '#/components/schemas/UnitSystemEnum'
         timezone:
           type: string
+          minLength: 1
           maxLength: 64
         default_location:
           type: string
           maxLength: 200
+      required:
+      - name
+    PatchedMemberRequest:
+      type: object
+      description: Member of an org. Only the role can change.
+      properties:
         role:
-          allOf:
-          - $ref: '#/components/schemas/RoleEnum'
-          readOnly: true
+          $ref: '#/components/schemas/RoleEnum'
+    PatchedOrgRequest:
+      type: object
+      description: Org with the role of the user who sends the request.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        currency:
+          type: string
+          minLength: 1
+          maxLength: 3
+        unit_system:
+          $ref: '#/components/schemas/UnitSystemEnum'
+        timezone:
+          type: string
+          minLength: 1
+          maxLength: 64
+        default_location:
+          type: string
+          maxLength: 200
     RoleEnum:
       enum:
       - owner
@@ -746,7 +769,7 @@ components:
         * `owner` - Owner
         * `admin` - Admin
         * `operator` - Operator
-    Transfer:
+    TransferRequest:
       type: object
       description: Membership that receives the ownership.
       properties:
