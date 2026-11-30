@@ -50,18 +50,19 @@ function useOrgs(): OrgsState {
   return orgs;
 }
 
-function NoOrgHint() {
+function CreateOrgHint({ isEmpty }: { isEmpty: boolean }) {
   const saasMode = useSaasMode();
   if (saasMode === null) {
     return null;
   }
-  return saasMode ? (
-    <p>
-      <Link to="/orgs/new">Create an organization</Link>
-    </p>
-  ) : (
-    <p>{INVITE_TEXT}</p>
-  );
+  if (saasMode) {
+    return (
+      <p>
+        <Link to="/orgs/new">Create an organization</Link>
+      </p>
+    );
+  }
+  return isEmpty ? <p>{INVITE_TEXT}</p> : null;
 }
 
 function OrgSection() {
@@ -87,7 +88,7 @@ function OrgSection() {
           ))}
         </ul>
       )}
-      {isEmpty && <NoOrgHint />}
+      {orgs.status === "ready" && <CreateOrgHint isEmpty={isEmpty} />}
     </section>
   );
 }
