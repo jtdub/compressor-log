@@ -65,7 +65,8 @@ def accept(client: APIClient, url: str, **body: Any) -> Any:
 
 def session_email(client: APIClient) -> str | None:
     data: dict[str, Any] = client.get(BASE + "auth/session").json()["data"]
-    return data.get("user", {}).get("email")
+    email: str | None = data.get("user", {}).get("email")
+    return email
 
 
 def membership_count(org: Org) -> int:
