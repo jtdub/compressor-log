@@ -88,4 +88,30 @@ describe("HomePage", () => {
     expect(calls.filter((method) => method === "DELETE")).toHaveLength(1);
     expect(screen.queryByText("Logged in as owner@example.com")).toBeNull();
   });
+
+  it.each([
+    ["a 500 answer", () => jsonResponse({}, 500)],
+    [
+      "a network error",
+      () => {
+        throw new TypeError("Failed to fetch");
+      },
+    ],
+  ])(
+    "shows an alert and keeps the user logged in after %s",
+    async (_name, answer) => {
+      stubRoutes({
+        [ROUTES.session]: () => userSession("owner@example.com"),
+        [ROUTES.health]: () => jsonResponse({ status: "ok" }, 200),
+        [ROUTES.logout]: answer,
+      });
+      renderApp("/");
+      (await screen.findByRole("button", { name: "Log out" })).click();
+      expect((await screen.findByRole("alert")).textContent).toBe(
+        "Log out failed. Try again.",
+      );
+      expect(screen.getByText("Logged in as owner@example.com")).toBeTruthy();
+      expect(screen.queryByRole("heading", { name: "Log in" })).toBeNull();
+    },
+  );
 });

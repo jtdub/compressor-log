@@ -228,7 +228,7 @@ for email, role in [('owner@example.com', 'owner'), ('admin@example.com', 'admin
 "
 ```
 
-Open `http://localhost:5173` and log in as `owner@example.com`. The home page shows your email address and a "Log out" button.
+Open `http://localhost:5173`. Log in as `owner@example.com`. The home page shows your email address and a "Log out" button.
 
 The web app calls the API through a typed client. The file `web/src/api/schema.d.ts` holds the types. After you change `openapi/schema.yaml`, run this command. Then commit the file. CI fails when the file is not current.
 

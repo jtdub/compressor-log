@@ -20,6 +20,7 @@ async function readApiStatus(signal: AbortSignal): Promise<ApiStatus> {
 export default function HomePage() {
   const { state, logout } = useAuth();
   const [status, setStatus] = useState<ApiStatus>("checking");
+  const [logoutFailed, setLogoutFailed] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -38,14 +39,24 @@ export default function HomePage() {
     };
   }, []);
 
+  async function handleLogout() {
+    setLogoutFailed(false);
+    try {
+      await logout();
+    } catch {
+      setLogoutFailed(true);
+    }
+  }
+
   return (
     <main>
       <h1>compressor-log</h1>
       {state.status === "user" && <p>Logged in as {state.email}</p>}
       <p>API: {status}</p>
-      <button type="button" onClick={() => void logout()}>
+      <button type="button" onClick={handleLogout}>
         Log out
       </button>
+      {logoutFailed && <p role="alert">Log out failed. Try again.</p>}
     </main>
   );
 }
