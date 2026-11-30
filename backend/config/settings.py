@@ -75,6 +75,22 @@ AUTH_USER_MODEL = "accounts.User"
 
 CELERY_BROKER_URL = os.environ.get("CELERY_BROKER_URL") or "redis://localhost:6379/0"
 
+EMAIL_BACKEND = "core.email.WorkerEmailBackend"
+
+WORKER_EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+
+EMAIL_HOST = os.environ.get("EMAIL_HOST") or "localhost"
+
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT") or "25")
+
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+
+EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", False)
+
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL") or "compressor-log@localhost"
+
 AUTH_PASSWORD_VALIDATORS = [
     {
         "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",

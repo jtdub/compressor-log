@@ -17,13 +17,14 @@ cp .env.example .env
 docker compose up --build --wait
 ```
 
-The command starts the database, Redis, the API, the worker, and the web app. The service `migrate` runs the database migrations and then exits with code 0.
+The command starts the database, Redis, Mailpit, the API, the worker, and the web app. The service `migrate` runs the database migrations and then exits with code 0.
 
 | Address | Content |
 | --- | --- |
 | `http://localhost:5173` | The web app. It shows "API: ok" when the API works. |
 | `http://localhost:8000/api/v1/health/` | The health check of the API. |
 | `http://localhost:8000/api/docs/` | The API documentation page. |
+| `http://localhost:8025` | The Mailpit inbox. It shows each email that the stack sends. |
 
 To stop the stack, run `docker compose down`.
 
@@ -56,6 +57,13 @@ Compose reads the file `.env`. Compose publishes each port on `127.0.0.1` only.
 | `POSTGRES_PORT` | `5432` | The database port on your host. |
 | `REDIS_PORT` | `6379` | The Redis port on your host. |
 | `CELERY_BROKER_URL` | `redis://localhost:6379/0` | The Redis address of the worker. Compose sets `redis://redis:6379/0` for the containers. |
+| `EMAIL_HOST` | `localhost` | The SMTP server. Compose sets `mailpit` for the containers. |
+| `EMAIL_PORT` | `25` | The SMTP port. Compose sets `1025` for the containers. |
+| `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | empty | The SMTP user and password. |
+| `EMAIL_USE_TLS` | `false` | Turns on TLS for the SMTP connection. |
+| `DEFAULT_FROM_EMAIL` | `compressor-log@localhost` | The sender address of each email. |
+| `MAILPIT_PORT` | `8025` | The Mailpit inbox port on your host. |
+| `MAILPIT_SMTP_PORT` | `1025` | The Mailpit SMTP port on your host. |
 | `SAAS_MODE` | `false` | Turns on the features of the hosted service. |
 | `API_PORT` | `8000` | The API port on your host. |
 | `WEB_PORT` | `5173` | The web app port on your host. |
@@ -109,6 +117,16 @@ uv run --env-file ../.env celery -A config worker -l info
 ```
 
 If you change `REDIS_PORT`, change the port in `CELERY_BROKER_URL` to the same value.
+
+### Email
+
+The API queues each email in Redis. The worker sends it to the SMTP server. The worker must run to send email.
+
+Compose starts Mailpit. Mailpit keeps each email in memory and shows it at `http://localhost:8025`. To send a test email, run this command.
+
+```bash
+docker compose exec api python manage.py sendtestemail you@example.com
+```
 
 ## Web
 
