@@ -9,7 +9,12 @@ export type AuthResult =
   | { ok: true }
   | { ok: false; pendingVerification: boolean; errors: FormErrors };
 
+/** Result of a sign-up: success, or the error texts to show. */
+export type SignupResult =
+  { ok: true } | { ok: false; closed: boolean; errors: FormErrors };
+
 type SessionBody = {
+  status?: number;
   data?: {
     user?: { email?: unknown };
     flows?: { id?: string; is_pending?: boolean }[];
@@ -64,6 +69,29 @@ export async function login(
   return {
     ok: false,
     pendingVerification: status === 401 && hasPendingVerification(body),
+    errors:
+      status === 403
+        ? { form: CSRF_FAILED_TEXT, fields: {} }
+        : toFormErrors(body),
+  };
+}
+
+/** Sign up with an email address and a password. */
+export async function signup(
+  email: string,
+  password: string,
+): Promise<SignupResult> {
+  const { status, body } = await request("POST", "/auth/signup", {
+    email,
+    password,
+  });
+  if (status === 401 && hasPendingVerification(body)) {
+    return { ok: true };
+  }
+  const closed = status === 403 && body.status === 403;
+  return {
+    ok: false,
+    closed,
     errors:
       status === 403
         ? { form: CSRF_FAILED_TEXT, fields: {} }

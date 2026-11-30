@@ -1,33 +1,22 @@
 import { useState, type FormEvent } from "react";
-import { Navigate, useSearchParams } from "react-router";
+import { Link, Navigate, useSearchParams } from "react-router";
 
 import { login } from "../api/auth";
+import { useSaasMode } from "../api/config";
 import { FALLBACK_TEXT, type FormErrors } from "../api/errors";
 import { safeNext, useAuth } from "../auth/AuthContext";
+import { FieldError, formErrorTexts } from "./FormErrors";
 
 const PENDING_TEXT = "Verify your email address first. We sent you a new link.";
 const SHOWN_FIELDS = ["email", "password"];
 
 type Failure = { pendingVerification: boolean; errors: FormErrors };
 
-function FieldError({ id, text }: { id: string; text?: string }) {
-  return text ? (
-    <p id={id} role="alert">
-      {text}
-    </p>
-  ) : null;
-}
-
 function formTexts({ pendingVerification, errors }: Failure): string[] {
   if (pendingVerification) {
     return [PENDING_TEXT];
   }
-  const hiddenFieldTexts = Object.entries(errors.fields)
-    .filter(([name]) => !SHOWN_FIELDS.includes(name))
-    .map(([, text]) => text);
-  return [errors.form, ...hiddenFieldTexts].filter(
-    (text): text is string => text !== null,
-  );
+  return formErrorTexts(errors, SHOWN_FIELDS);
 }
 
 /** Show the login form. After a good login, go to the page in "next" or to the home page. */
@@ -36,6 +25,7 @@ export default function LoginPage() {
   const [searchParams] = useSearchParams();
   const [failure, setFailure] = useState<Failure | null>(null);
   const [busy, setBusy] = useState(false);
+  const saasMode = useSaasMode();
 
   if (state.status === "user") {
     return <Navigate to={safeNext(searchParams.get("next"))} replace />;
@@ -102,6 +92,7 @@ export default function LoginPage() {
           Log in
         </button>
       </form>
+      {saasMode && <Link to="/signup">Sign up</Link>}
     </main>
   );
 }

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { jsonResponse, setCsrfCookie, stubFetch } from "../test/http";
-import { getSession, login, logout } from "./auth";
+import { getSession, login, logout, signup } from "./auth";
 
 const BASE = "/api/auth/browser/v1";
 const FAILED = { ok: false, pendingVerification: false };
@@ -126,6 +126,47 @@ describe("auth", () => {
         });
       },
     );
+  });
+
+  describe("signup", () => {
+    beforeEach(() => setCsrfCookie("t"));
+
+    it("sends the credentials to signup with the CSRF header and accepts the pending 401", async () => {
+      const flows = [{ id: "verify_email", is_pending: true }];
+      const stub = stubFetch(async () =>
+        jsonResponse({ data: { flows } }, 401),
+      );
+      expect(await signup("a@example.com", "pw")).toEqual({ ok: true });
+      const request = stub.mock.calls[0][0];
+      expect(describeCall(request)).toBe(`POST ${BASE}/auth/signup`);
+      expect(request.headers.get("X-CSRFToken")).toBe("t");
+      expect(await request.json()).toEqual({
+        email: "a@example.com",
+        password: "pw",
+      });
+    });
+
+    it.each([
+      ["the allauth 403", () => jsonResponse({ status: 403 }, 403), true],
+      [
+        "an HTML 403",
+        () => new Response("<h1>CSRF</h1>", { status: 403 }),
+        false,
+      ],
+      [
+        "a JSON 403 with detail",
+        () => jsonResponse({ detail: "No." }, 403),
+        false,
+      ],
+    ])("returns closed only for %s", async (_name, answer, closed) => {
+      stubFetch(async () => answer());
+      expect(await signup("a@example.com", "pw")).toMatchObject({ closed });
+    });
+
+    it("does not accept a 401 without the pending flow", async () => {
+      stubFetch(async () => jsonResponse({ data: { flows: [] } }, 401));
+      expect(await signup("a@example.com", "pw")).toMatchObject({ ok: false });
+    });
   });
 
   describe("logout", () => {

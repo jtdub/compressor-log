@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -17,7 +23,7 @@ import LoginPage from "./LoginPage";
 const PENDING_FLOWS = [{ id: "verify_email", is_pending: true }];
 const CSRF_TEXT = "Your session expired. Reload the page and try again.";
 
-function stubLogin(answer: () => Response, loggedIn = false) {
+function stubLogin(answer: () => Response, loggedIn = false, saasMode = false) {
   return stubRoutes({
     [ROUTES.session]: () =>
       loggedIn ? userSession("owner@example.com") : noSession(),
@@ -26,6 +32,7 @@ function stubLogin(answer: () => Response, loggedIn = false) {
       loggedIn = response.ok;
       return response;
     },
+    [ROUTES.config]: () => jsonResponse({ saas_mode: saasMode }, 200),
     [ROUTES.health]: () => jsonResponse({ status: "ok" }, 200),
   });
 }
@@ -72,6 +79,20 @@ describe("LoginPage", () => {
     expect(await screen.findAllByRole("heading")).toHaveLength(1);
     expect(screen.getByLabelText("Email address")).toBeTruthy();
     expect(screen.getByLabelText("Password")).toBeTruthy();
+  });
+
+  it.each([
+    [true, "shows"],
+    [false, "hides"],
+  ])("when saas_mode is %s the page %s the Sign up link", async (saasMode) => {
+    stubLogin(() => jsonResponse({}, 200), false, saasMode);
+    renderApp("/login");
+    await screen.findByLabelText("Email address");
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("link", { name: "Sign up" })?.getAttribute("href"),
+      ).toBe(saasMode ? "/signup" : undefined),
+    );
   });
 
   it.each([
