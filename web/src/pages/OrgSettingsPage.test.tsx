@@ -206,6 +206,26 @@ describe("OrgSettingsPage", () => {
     expect(paths).toContain(`/api/v1/orgs/${OTHER_ID}/`);
   });
 
+  it("keeps the new org when the answer for the old id comes late", async () => {
+    let answerOld: (response: Response) => void = () => undefined;
+    stubRoutes({
+      [ROUTES.session]: () => userSession("admin@example.com"),
+      [`GET /api/v1/orgs/${ORG_ID}/`]: () =>
+        new Promise<Response>((resolve) => (answerOld = resolve)),
+      [`GET /api/v1/orgs/${OTHER_ID}/`]: () =>
+        jsonResponse(orgBody({ id: OTHER_ID, name: "Reef Divers" }), 200),
+    });
+    renderSettings();
+    await screen.findByText("Loading the organization.");
+    screen.getByRole("link", { name: "go to other" }).click();
+    await screen.findByText("Reef Divers");
+    answerOld(jsonResponse(orgBody(), 200));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.getByText("Reef Divers")).toBeTruthy();
+    expect(screen.queryByText("Blue Hole Divers")).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("");
+  });
+
   it("sends a visitor without a session to the login page", async () => {
     stubRoutes({ [ROUTES.session]: noSession });
     renderSettings();
