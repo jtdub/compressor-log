@@ -4,11 +4,15 @@ from typing import cast
 
 from django.db import transaction
 from django.db.models import F, QuerySet
+from django.http import Http404
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.generics import (
+    DestroyAPIView,
+    GenericAPIView,
     ListAPIView,
     ListCreateAPIView,
     RetrieveUpdateDestroyAPIView,
@@ -21,7 +25,7 @@ from rest_framework.throttling import BaseThrottle
 
 from accounts.models import User
 from orgs.exceptions import RuleError
-from orgs.invites import create_invite
+from orgs.invites import create_invite, resend_invite
 from orgs.models import Invite, Membership, Org, Role
 from orgs.permissions import CanCreateOrg
 from orgs.serializers import (
@@ -176,6 +180,40 @@ class InviteListCreateView(OrgScopedView[Invite], ListCreateAPIView[Invite]):
             role=data["role"],
             invited_by=cast(User, self.request.user),
         )
+
+
+class InviteDetailView(OrgScopedView[Invite], DestroyAPIView[Invite]):
+    """Revoke an open invite as an Admin or Owner."""
+
+    serializer_class = InviteSerializer
+    queryset = Invite.objects.open()
+
+    def perform_destroy(self, instance: Invite) -> None:
+        """Set `revoked_at` unless another request closed the invite first."""
+        changed = (
+            self.get_queryset().filter(pk=instance.pk).update(revoked_at=timezone.now())
+        )
+        if not changed:
+            raise Http404
+
+
+class InviteResendView(OrgScopedView[Invite], GenericAPIView[Invite]):
+    """Send an open invite again with a new token."""
+
+    serializer_class = InviteSerializer
+    queryset = Invite.objects.open().select_related("org", "invited_by")
+
+    def get_throttles(self) -> list[BaseThrottle]:
+        """Return the send limit for a POST and no limit for another method."""
+        if self.request.method == "POST":
+            return [InviteSendThrottle()]
+        return []
+
+    @extend_schema(request=None, responses={204: None})
+    def post(self, request: Request, org_id: str, pk: str) -> Response:
+        """Replace the token and expiry, and send the email again."""
+        resend_invite(self.get_object(), cast(User, request.user))
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class LeaveView(OrgView):

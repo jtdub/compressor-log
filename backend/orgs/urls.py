@@ -22,6 +22,16 @@ urlpatterns = [
         views.InviteListCreateView.as_view(),
         name="invite-list",
     ),
+    path(
+        "orgs/<uuid:org_id>/invites/<uuid:pk>/",
+        views.InviteDetailView.as_view(),
+        name="invite-detail",
+    ),
+    path(
+        "orgs/<uuid:org_id>/invites/<uuid:pk>/resend/",
+        views.InviteResendView.as_view(),
+        name="invite-resend",
+    ),
     path("orgs/<uuid:org_id>/leave/", views.LeaveView.as_view(), name="org-leave"),
     path(
         "orgs/<uuid:org_id>/transfer-ownership/",

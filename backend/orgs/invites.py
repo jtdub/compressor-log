@@ -7,6 +7,7 @@ from datetime import timedelta
 from django.conf import settings
 from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
+from django.http import Http404
 from django.template.loader import render_to_string
 from django.utils import timezone
 
@@ -68,3 +69,26 @@ def send_invite_email(invite: Invite, token: str) -> None:
     subject = render_to_string("orgs/email/invite_subject.txt", context)
     message = render_to_string("orgs/email/invite_message.txt", context)
     send_mail(subject.strip(), message, None, [invite.email])
+
+
+def resend_invite(invite: Invite, sender: User) -> None:
+    """Give an open invite a new token, expiry, and sender, and queue the email.
+
+    Raises:
+        Http404: If another request closed the invite first.
+    """
+    token = new_token()
+    with transaction.atomic():
+        changed = (
+            Invite.objects.open()
+            .filter(pk=invite.pk, org_id=invite.org_id)
+            .update(
+                token_hash=hash_token(token),
+                expires_at=timezone.now() + INVITE_LIFETIME,
+                invited_by=sender,
+            )
+        )
+        if not changed:
+            raise Http404
+        invite.invited_by = sender
+        transaction.on_commit(lambda: send_invite_email(invite, token))

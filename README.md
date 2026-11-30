@@ -155,7 +155,10 @@ The org API is at `/api/v1/orgs/`. It needs a logged-in user.
 - `GET /api/v1/orgs/<org_id>/invites/` lists the open invites. Only an Admin or the Owner can use it.
 - `POST /api/v1/orgs/<org_id>/invites/` with `email` and `role` sends an invite. The role is `admin` or `operator`. An address that belongs to a member returns 400. A new invite replaces the open invite of that address.
 - The email goes out after the database commit. The link is `FRONTEND_URL` and `/accept-invite/<token>`. The database holds only the hash of the token.
-- One user can send 30 invites each hour. Each `POST` counts, also a `POST` that returns 400.
+- `DELETE /api/v1/orgs/<org_id>/invites/<id>/` revokes an open invite. Only an Admin or the Owner can use it.
+- `POST /api/v1/orgs/<org_id>/invites/<id>/resend/` sends an open invite again. It makes a new token and a new expiry. The old link stops. Only an Admin or the Owner can use it.
+- A revoked, used, or expired invite returns 404 on both endpoints.
+- One user can send 30 invites each hour. Each `POST` counts, also a `POST` that returns 400. A send again counts in the same limit.
 - A user who is not a member of the org gets 404.
 
 ### Tenant data
