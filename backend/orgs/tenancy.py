@@ -6,6 +6,7 @@ from django.db.models import Model
 from rest_framework.exceptions import NotFound
 from rest_framework.generics import GenericAPIView
 from rest_framework.permissions import SAFE_METHODS, BasePermission
+from rest_framework.relations import PrimaryKeyRelatedField
 from rest_framework.request import Request
 from rest_framework.serializers import BaseSerializer
 from rest_framework.views import APIView
@@ -84,3 +85,21 @@ class OrgScopedView[T: Model](OrgView, GenericAPIView[T]):
     def perform_update(self, serializer: BaseSerializer[Any]) -> None:
         """Save the changed row in the organization of the URL."""
         serializer.save(org=self.org)
+
+
+class OrgScopedRelatedField(PrimaryKeyRelatedField):  # type: ignore[type-arg]
+    """Related field that accepts the rows of the organization in the URL only."""
+
+    def get_queryset(self) -> OrgScopedQuerySet[Any]:
+        """Return the related rows of the organization.
+
+        Raises:
+            TypeError: If the queryset is not an OrgScopedQuerySet.
+        """
+        queryset = super().get_queryset()
+        if not isinstance(queryset, OrgScopedQuerySet):
+            raise TypeError(
+                f"{type(self).__name__} needs an OrgScopedQuerySet, "
+                f"not {type(queryset).__name__}."
+            )
+        return queryset.for_org(self.context["view"].org)
