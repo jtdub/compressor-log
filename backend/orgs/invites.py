@@ -15,7 +15,6 @@ from orgs.exceptions import RuleError
 from orgs.models import Invite, Org, Role
 
 INVITE_LIFETIME = timedelta(days=7)
-"""Time that an invite stays open."""
 
 CHANGED_TEXT = "Another invite for this address changed at the same time. Try again."
 

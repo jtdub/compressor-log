@@ -142,7 +142,3 @@ class Invite(models.Model):
                 name="one_open_invite",
             )
         ]
-
-    def __str__(self) -> str:
-        """Return the address and the organization."""
-        return f"{self.email} to {self.org}"
