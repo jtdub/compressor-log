@@ -2,6 +2,7 @@ import {
   act,
   cleanup,
   fireEvent,
+  waitFor,
   render,
   screen,
 } from "@testing-library/react";
@@ -176,6 +177,7 @@ describe("VerifyEmailPage", () => {
       },
     });
     renderWithNavigation(["/verify-email/first"], "/verify-email/second");
+    await waitFor(() => expect(postsOf(stub)).toHaveLength(1));
     fireEvent.click(screen.getByRole("button", { name: "Other key" }));
     expect((await screen.findByRole("alert")).textContent).toBe(
       "Second key is bad.",
