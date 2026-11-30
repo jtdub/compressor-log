@@ -6,6 +6,7 @@ import {
   login,
   logout,
   requestPasswordReset,
+  resetPassword,
   signup,
   verifyEmail,
 } from "./auth";
@@ -238,6 +239,59 @@ describe("auth", () => {
     it("returns the session text for an HTML 403", async () => {
       stubFetch(async () => new Response("<h1>CSRF</h1>", { status: 403 }));
       expect(await requestPasswordReset("a@example.com")).toEqual({
+        ok: false,
+        errors: {
+          form: "Your session expired. Reload the page and try again.",
+          fields: {},
+        },
+      });
+    });
+  });
+
+  describe("resetPassword", () => {
+    beforeEach(() => setCsrfCookie("t"));
+
+    it.each([200, 401])(
+      "posts the key and the password with the CSRF header and accepts %s",
+      async (status) => {
+        const stub = stubFetch(async () => jsonResponse({}, status));
+        expect(await resetPassword("MQ:1x", "new-secret-1")).toEqual({
+          ok: true,
+        });
+        const request = stub.mock.calls[0][0];
+        expect(describeCall(request)).toBe(`POST ${BASE}/auth/password/reset`);
+        expect(request.headers.get("X-CSRFToken")).toBe("t");
+        expect(await request.json()).toEqual({
+          key: "MQ:1x",
+          password: "new-secret-1",
+        });
+      },
+    );
+
+    it("returns the allauth texts of the key and password fields for 400", async () => {
+      stubFetch(async () =>
+        jsonResponse(
+          {
+            errors: [
+              { message: "Bad key.", param: "key" },
+              { message: "Too short.", param: "password" },
+            ],
+          },
+          400,
+        ),
+      );
+      expect(await resetPassword("old", "x")).toEqual({
+        ok: false,
+        errors: {
+          form: null,
+          fields: { key: "Bad key.", password: "Too short." },
+        },
+      });
+    });
+
+    it("returns the session text for an HTML 403", async () => {
+      stubFetch(async () => new Response("<h1>CSRF</h1>", { status: 403 }));
+      expect(await resetPassword("k", "p")).toEqual({
         ok: false,
         errors: {
           form: "Your session expired. Reload the page and try again.",
