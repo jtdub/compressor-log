@@ -138,18 +138,10 @@ describe("auth", () => {
       expect(request.headers.get("X-CSRFToken")).toBe("out-token");
     });
 
-    it.each([200, 403, 500])(
-      "rejects for the answer %s except 200",
-      async (status) => {
-        setCsrfCookie("t");
-        stubFetch(async () => jsonResponse({}, status));
-        const result = logout();
-        if (status === 200) {
-          await expect(result).resolves.toBeUndefined();
-        } else {
-          await expect(result).rejects.toThrow();
-        }
-      },
-    );
+    it.each([200, 403, 500])("rejects for the answer %s", async (status) => {
+      setCsrfCookie("t");
+      stubFetch(async () => jsonResponse({}, status));
+      await expect(logout()).rejects.toThrow();
+    });
   });
 });

@@ -74,7 +74,7 @@ export async function login(
 /** End the session of the user. Throw when the API does not confirm it. */
 export async function logout(): Promise<void> {
   const { status } = await request("DELETE", "/auth/session");
-  if (status !== 401 && status !== 200) {
+  if (status !== 401) {
     throw new Error(`Log out failed with status ${status}.`);
   }
 }
