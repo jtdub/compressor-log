@@ -5,6 +5,7 @@ import uuid
 from django.conf import settings
 from django.db import models
 from django.db.models import Model, QuerySet
+from django.db.models.functions import Now
 
 
 class Role(models.TextChoices):
@@ -100,3 +101,48 @@ class Membership(models.Model):
     def __str__(self) -> str:
         """Return the user, the role, and the organization."""
         return f"{self.user} ({self.role}) in {self.org}"
+
+
+class InviteQuerySet(OrgScopedQuerySet["Invite"]):
+    """Queryset of invites with a filter for the open ones."""
+
+    def open(self) -> "InviteQuerySet":
+        """Return the invites that are not used, not revoked, and not expired."""
+        return self.filter(
+            accepted_at__isnull=True, revoked_at__isnull=True, expires_at__gt=Now()
+        )
+
+
+class Invite(models.Model):
+    """An invite that lets one email address join an organization."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    org = models.ForeignKey(Org, on_delete=models.CASCADE, related_name="invites")
+    email = models.EmailField()
+    role = models.CharField(max_length=8, choices=Role.choices)
+    token_hash = models.CharField(max_length=64, unique=True)
+    invited_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="+",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    accepted_at = models.DateTimeField(null=True, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+    objects = InviteQuerySet.as_manager()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["org", "email"],
+                condition=models.Q(accepted_at__isnull=True, revoked_at__isnull=True),
+                name="one_open_invite",
+            )
+        ]
+
+    def __str__(self) -> str:
+        """Return the address and the organization."""
+        return f"{self.email} to {self.org}"

@@ -21,11 +21,17 @@ from rest_framework.throttling import BaseThrottle
 
 from accounts.models import User
 from orgs.exceptions import RuleError
-from orgs.models import Membership, Org, Role
+from orgs.invites import create_invite
+from orgs.models import Invite, Membership, Org, Role
 from orgs.permissions import CanCreateOrg
-from orgs.serializers import MemberSerializer, OrgSerializer, TransferSerializer
+from orgs.serializers import (
+    InviteSerializer,
+    MemberSerializer,
+    OrgSerializer,
+    TransferSerializer,
+)
 from orgs.tenancy import OrgScopedView, OrgView
-from orgs.throttles import OrgCreateThrottle
+from orgs.throttles import InviteSendThrottle, OrgCreateThrottle
 
 OWNER_TARGET_TEXT = (
     "You cannot change or remove the owner. "
@@ -144,6 +150,31 @@ class MemberDetailView(
             Membership.objects.for_org(self.org)
             .filter(pk=member.pk)
             .exclude(role=Role.OWNER)
+        )
+
+
+class InviteListCreateView(OrgScopedView[Invite], ListCreateAPIView[Invite]):
+    """List the open invites of an org, or send an invite, as an Admin or Owner."""
+
+    serializer_class = InviteSerializer
+    read_role = Role.ADMIN
+    pagination_class = None
+    queryset = Invite.objects.open().select_related("invited_by").order_by("email")
+
+    def get_throttles(self) -> list[BaseThrottle]:
+        """Return the send limit for a POST and no limit for a read."""
+        if self.request.method == "POST":
+            return [InviteSendThrottle()]
+        return []
+
+    def perform_create(self, serializer: BaseSerializer[Invite]) -> None:
+        """Replace the open invites of the address and queue the email."""
+        data = serializer.validated_data
+        serializer.instance = create_invite(
+            org=self.org,
+            email=data["email"],
+            role=data["role"],
+            invited_by=cast(User, self.request.user),
         )
 
 

@@ -155,6 +155,65 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/orgs/{org_id}/invites/:
+    get:
+      operationId: orgs_invites_list
+      description: List the open invites of an org, or send an invite, as an Admin
+        or Owner.
+      parameters:
+      - in: path
+        name: org_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - orgs
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Invite'
+          description: ''
+    post:
+      operationId: orgs_invites_create
+      description: List the open invites of an org, or send an invite, as an Admin
+        or Owner.
+      parameters:
+      - in: path
+        name: org_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - orgs
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Invite'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Invite'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Invite'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invite'
+          description: ''
   /api/v1/orgs/{org_id}/leave/:
     post:
       operationId: orgs_leave_create
@@ -334,6 +393,42 @@ components:
           type: string
       required:
       - status
+    Invite:
+      type: object
+      description: Invite of an org. The client sets the email and the role only.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        role:
+          type: string
+          description: Use admin or operator.
+          maxLength: 8
+        invited_by_email:
+          type: string
+          format: email
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        expires_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - email
+      - expires_at
+      - id
+      - invited_by_email
+      - role
     Member:
       type: object
       description: Member of an org. Only the role can change.

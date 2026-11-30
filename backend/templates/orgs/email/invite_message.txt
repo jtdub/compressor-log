@@ -1,0 +1,9 @@
+{% autoescape off %}{% if sender %}{{ sender }} sent you an invite{% else %}You have an invite{% endif %} to the organization "{{ org_name }}" in compressor-log. Your role is {{ role }}.
+
+To accept the invite, open this link:
+
+{{ link }}
+
+The link works for {{ days }} days.
+
+If you did not expect this invite, ignore this email.{% endautoescape %}

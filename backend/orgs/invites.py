@@ -1,0 +1,71 @@
+"""Invite tokens, creation, and email."""
+
+import hashlib
+import secrets
+from datetime import timedelta
+
+from django.conf import settings
+from django.core.mail import send_mail
+from django.db import IntegrityError, transaction
+from django.template.loader import render_to_string
+from django.utils import timezone
+
+from accounts.models import User
+from orgs.exceptions import RuleError
+from orgs.models import Invite, Org, Role
+
+INVITE_LIFETIME = timedelta(days=7)
+"""Time that an invite stays open."""
+
+CHANGED_TEXT = "Another invite for this address changed at the same time. Try again."
+
+
+def new_token() -> str:
+    """Return a new secret token for a link."""
+    return secrets.token_urlsafe(32)
+
+
+def hash_token(token: str) -> str:
+    """Return the SHA-256 hex text of the token. The database holds only this."""
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def create_invite(org: Org, email: str, role: str, invited_by: User) -> Invite:
+    """Replace the open invites of the address and queue the email after the commit.
+
+    Raises:
+        RuleError: If another request changed the invites of the address.
+    """
+    token = new_token()
+    now = timezone.now()
+    try:
+        with transaction.atomic():
+            Invite.objects.for_org(org).filter(
+                email=email, accepted_at__isnull=True, revoked_at__isnull=True
+            ).update(revoked_at=now)
+            invite = Invite.objects.create(
+                org=org,
+                email=email,
+                role=role,
+                token_hash=hash_token(token),
+                invited_by=invited_by,
+                expires_at=now + INVITE_LIFETIME,
+            )
+            transaction.on_commit(lambda: send_invite_email(invite, token))
+    except IntegrityError as error:
+        raise RuleError(CHANGED_TEXT) from error
+    return invite
+
+
+def send_invite_email(invite: Invite, token: str) -> None:
+    """Send the invite link to the address of the invite."""
+    context = {
+        "org_name": invite.org.name,
+        "role": Role(invite.role).label,
+        "sender": invite.invited_by.email if invite.invited_by else None,
+        "days": INVITE_LIFETIME.days,
+        "link": f"{settings.FRONTEND_URL}/accept-invite/{token}",
+    }
+    subject = render_to_string("orgs/email/invite_subject.txt", context)
+    message = render_to_string("orgs/email/invite_message.txt", context)
+    send_mail(subject.strip(), message, None, [invite.email])
