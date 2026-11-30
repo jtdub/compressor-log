@@ -1,7 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { jsonResponse, setCsrfCookie, stubFetch } from "../test/http";
-import { getSession, login, logout, signup, verifyEmail } from "./auth";
+import {
+  getSession,
+  login,
+  logout,
+  requestPasswordReset,
+  signup,
+  verifyEmail,
+} from "./auth";
 
 const BASE = "/api/auth/browser/v1";
 const FAILED = { ok: false, pendingVerification: false };
@@ -197,6 +204,40 @@ describe("auth", () => {
     it("returns the session text for an HTML 403", async () => {
       stubFetch(async () => new Response("<h1>CSRF</h1>", { status: 403 }));
       expect(await verifyEmail("k")).toEqual({
+        ok: false,
+        errors: {
+          form: "Your session expired. Reload the page and try again.",
+          fields: {},
+        },
+      });
+    });
+  });
+
+  describe("requestPasswordReset", () => {
+    beforeEach(() => setCsrfCookie("t"));
+
+    it("posts the address with the CSRF header and returns ok for 200", async () => {
+      const stub = stubFetch(async () => jsonResponse({ status: 200 }, 200));
+      expect(await requestPasswordReset("a@example.com")).toEqual({ ok: true });
+      const request = stub.mock.calls[0][0];
+      expect(describeCall(request)).toBe(`POST ${BASE}/auth/password/request`);
+      expect(request.headers.get("X-CSRFToken")).toBe("t");
+      expect(await request.json()).toEqual({ email: "a@example.com" });
+    });
+
+    it("returns the allauth text of the email field for 400", async () => {
+      stubFetch(async () =>
+        jsonResponse({ errors: [{ message: "Bad.", param: "email" }] }, 400),
+      );
+      expect(await requestPasswordReset("x")).toEqual({
+        ok: false,
+        errors: { form: null, fields: { email: "Bad." } },
+      });
+    });
+
+    it("returns the session text for an HTML 403", async () => {
+      stubFetch(async () => new Response("<h1>CSRF</h1>", { status: 403 }));
+      expect(await requestPasswordReset("a@example.com")).toEqual({
         ok: false,
         errors: {
           form: "Your session expired. Reload the page and try again.",

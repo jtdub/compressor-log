@@ -1,6 +1,7 @@
 import { Route, Routes } from "react-router";
 
 import { AuthProvider, RequireAuth } from "./auth/AuthContext";
+import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/LoginPage";
 import SignupPage from "./pages/SignupPage";
@@ -13,6 +14,7 @@ export default function App() {
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/verify-email/:key" element={<VerifyEmailPage />} />
         <Route
           path="/"

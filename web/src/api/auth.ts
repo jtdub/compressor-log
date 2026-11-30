@@ -16,6 +16,10 @@ export type SignupResult =
 /** Result of an email verification: success, or the error texts to show. */
 export type VerifyResult = { ok: true } | { ok: false; errors: FormErrors };
 
+/** Result of a password reset request: success, or the error texts to show. */
+export type ResetRequestResult =
+  { ok: true } | { ok: false; errors: FormErrors };
+
 type SessionBody = {
   status?: number;
   data?: {
@@ -108,6 +112,25 @@ export async function verifyEmail(key: string): Promise<VerifyResult> {
     key,
   });
   if (status === 200 || status === 401) {
+    return { ok: true };
+  }
+  return {
+    ok: false,
+    errors:
+      status === 403
+        ? { form: CSRF_FAILED_TEXT, fields: {} }
+        : toFormErrors(body),
+  };
+}
+
+/** Ask for a password reset email. The answer is the same for a known and an unknown address. */
+export async function requestPasswordReset(
+  email: string,
+): Promise<ResetRequestResult> {
+  const { status, body } = await request("POST", "/auth/password/request", {
+    email,
+  });
+  if (status === 200) {
     return { ok: true };
   }
   return {
