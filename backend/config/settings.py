@@ -145,13 +145,22 @@ HEADLESS_FRONTEND_URLS = {
     "account_signup": FRONTEND_URL + "/signup",
 }
 
+NUM_PROXIES = int(os.environ.get("NUM_PROXIES") or "0")
+
+ALLAUTH_TRUSTED_PROXY_COUNT = NUM_PROXIES
+
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework.authentication.SessionAuthentication"
     ],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
-    "DEFAULT_THROTTLE_RATES": {"org_create": "5/day", "invite_send": "30/hour"},
+    "NUM_PROXIES": NUM_PROXIES,
+    "DEFAULT_THROTTLE_RATES": {
+        "org_create": "5/day",
+        "invite_send": "30/hour",
+        "invite_lookup": "20/min",
+    },
 }
 
 SPECTACULAR_SETTINGS = {

@@ -17,18 +17,21 @@ from rest_framework.generics import (
     ListCreateAPIView,
     RetrieveUpdateDestroyAPIView,
 )
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.serializers import BaseSerializer
-from rest_framework.throttling import BaseThrottle
+from rest_framework.throttling import BaseThrottle, ScopedRateThrottle
+from rest_framework.views import APIView
 
 from accounts.models import User
 from orgs.exceptions import RuleError
-from orgs.invites import create_invite, resend_invite
+from orgs.invites import create_invite, find_open_invite, resend_invite
 from orgs.models import Invite, Membership, Org, Role
 from orgs.permissions import CanCreateOrg
 from orgs.serializers import (
+    InviteLookupResultSerializer,
+    InviteLookupSerializer,
     InviteSerializer,
     MemberSerializer,
     OrgSerializer,
@@ -49,6 +52,7 @@ OWNER_LEAVE_TEXT = (
     "Give the ownership to another member with 'Make owner' first."
 )
 OWNER_TRANSFER_TEXT = "The owner already holds the ownership."
+INVITE_NOT_VALID_TEXT = "This invite is not valid."
 
 
 class OrgListCreateView(ListCreateAPIView[Org]):
@@ -214,6 +218,33 @@ class InviteResendView(OrgScopedView[Invite], GenericAPIView[Invite]):
         """Replace the token and expiry, and send the email again."""
         resend_invite(self.get_object(), cast(User, request.user))
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class InviteLookupView(APIView):
+    """Show the org, address, and role of an open invite to a person with the token."""
+
+    authentication_classes = ()
+    permission_classes = (AllowAny,)
+    throttle_classes = (ScopedRateThrottle,)
+    throttle_scope = "invite_lookup"
+
+    @extend_schema(
+        request=InviteLookupSerializer, responses={200: InviteLookupResultSerializer}
+    )
+    def post(self, request: Request) -> Response:
+        """Return the invite details, or 404 with one text for every closed invite."""
+        serializer = InviteLookupSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        invite = find_open_invite(serializer.validated_data["token"])
+        if invite is None:
+            raise NotFound(INVITE_NOT_VALID_TEXT)
+        result = {
+            "org_name": invite.org.name,
+            "email": invite.email,
+            "role": invite.role,
+            "account_exists": User.objects.filter(email__iexact=invite.email).exists(),
+        }
+        return Response(InviteLookupResultSerializer(result).data)
 
 
 class LeaveView(OrgView):
