@@ -123,6 +123,29 @@ class MemberDetailView(
                 raise RuleError(OWN_MEMBERSHIP_TEXT)
         return member
 
+    def perform_update(self, serializer: BaseSerializer[Membership]) -> None:
+        """Save the role unless the member is the Owner in the database."""
+        member = cast(Membership, serializer.instance)
+        role = serializer.validated_data.get("role", member.role)
+        changed = self.writable_rows(member).update(role=role)
+        if not changed:
+            raise RuleError(OWNER_TARGET_TEXT)
+        member.role = role
+
+    def perform_destroy(self, instance: Membership) -> None:
+        """Delete the member unless the member is the Owner in the database."""
+        deleted, _ = self.writable_rows(instance).delete()
+        if not deleted:
+            raise RuleError(OWNER_TARGET_TEXT)
+
+    def writable_rows(self, member: Membership) -> QuerySet[Membership]:
+        """Return the row of the member if its stored role is not Owner."""
+        return (
+            Membership.objects.for_org(self.org)
+            .filter(pk=member.pk)
+            .exclude(role=Role.OWNER)
+        )
+
 
 class LeaveView(OrgView):
     """Remove the membership of the user in the org."""
