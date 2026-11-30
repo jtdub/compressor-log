@@ -175,6 +175,10 @@ SPECTACULAR_SETTINGS = {
         "InviteRoleEnum": "orgs.serializers.INVITE_ROLE_CHOICES",
         "RoleEnum": "orgs.models.Role",
     },
+    "POSTPROCESSING_HOOKS": [
+        "drf_spectacular.hooks.postprocess_schema_enums",
+        "core.schema.mark_response_properties_required",
+    ],
 }
 
 SAAS_MODE = env_bool("SAAS_MODE", False)

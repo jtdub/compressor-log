@@ -706,9 +706,13 @@ components:
           - $ref: '#/components/schemas/RoleEnum'
           readOnly: true
       required:
+      - currency
+      - default_location
       - id
       - name
       - role
+      - timezone
+      - unit_system
     OrgRequest:
       type: object
       description: Org with the role of the user who sends the request.
