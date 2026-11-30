@@ -63,7 +63,7 @@ describe("ForgotPasswordPage", () => {
       const stub = stubReset(OK_ANSWER);
       renderApp("/forgot-password");
       await submit(email);
-      const status = await screen.findByRole("status");
+      const status = await screen.findByText(/we sent an email/);
       shown.push(status.textContent);
       expect(screen.getAllByRole("status")).toHaveLength(1);
       expect(screen.queryByRole("alert")).toBeNull();
@@ -83,6 +83,21 @@ describe("ForgotPasswordPage", () => {
     );
   });
 
+  it("fills the status element that exists before the request and moves the focus to the heading", async () => {
+    stubReset(OK_ANSWER);
+    renderApp("/forgot-password");
+    const status = await screen.findByRole("status");
+    expect(status.textContent).toBe("");
+    await submit();
+    await waitFor(() => expect(status.textContent).toBe(CONFIRMATION_TEXT));
+    expect(screen.getByRole("status")).toBe(status);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("heading", { name: "Forgot password" }),
+      ),
+    );
+  });
+
   it("shows the 400 error next to the email field", async () => {
     stubReset(() =>
       jsonResponse(
@@ -97,7 +112,7 @@ describe("ForgotPasswordPage", () => {
     expect(
       screen.getByLabelText("Email address").getAttribute("aria-describedby"),
     ).toBe(alert.id);
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("");
   });
 
   it("shows an error for a field that the form does not show as a form error", async () => {
@@ -114,7 +129,7 @@ describe("ForgotPasswordPage", () => {
     renderApp("/forgot-password");
     await submit();
     expect((await screen.findByRole("alert")).textContent).toBe(CSRF_TEXT);
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("");
   });
 
   it("shows the request failed text and allows a new try after a network failure", async () => {
