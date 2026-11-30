@@ -2,10 +2,14 @@ from collections.abc import Callable
 
 import pytest
 from django.urls import reverse
+from pytest import MonkeyPatch
+from rest_framework.request import Request
+from rest_framework.response import Response
 from rest_framework.test import APIClient
 
 from accounts.models import User
 from orgs.models import Membership, Org, Role
+from orgs.views import LeaveView
 
 pytestmark = pytest.mark.django_db
 
@@ -116,3 +120,26 @@ def test_leave_removes_the_membership_of_the_org_in_the_url_only(
     assert client_for(user).post(leave_url(org)).status_code == 204
     assert Membership.objects.filter(pk=kept.pk).exists()
     assert not Membership.objects.filter(org=org, user=user).exists()
+
+
+def test_a_member_who_becomes_the_owner_before_the_delete_cannot_leave(
+    org: Org,
+    make_user: MakeUser,
+    add_member: AddMember,
+    client_for: ClientFor,
+    monkeypatch: MonkeyPatch,
+) -> None:
+    owner = Membership.objects.get(org=org, role=Role.OWNER)
+    member = add_member(org, make_user("leaver@example.com"), Role.ADMIN)
+    original = LeaveView.post
+
+    def post_after_transfer(view: LeaveView, request: Request, org_id: str) -> Response:
+        url = reverse("org-transfer-ownership", kwargs={"org_id": org.id})
+        client_for(owner.user).post(url, {"member_id": str(member.pk)}, format="json")
+        return original(view, request, org_id)
+
+    monkeypatch.setattr(LeaveView, "post", post_after_transfer)
+    response = client_for(member.user).post(leave_url(org))
+    assert response.status_code == 400
+    assert response.json() == {"detail": LEAVE_TEXT}
+    assert list(Membership.objects.filter(org=org, role=Role.OWNER)) == [member]

@@ -7,6 +7,7 @@ from django.db.models import F, QuerySet
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
+from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.generics import (
     ListAPIView,
     ListCreateAPIView,
@@ -133,7 +134,13 @@ class LeaveView(OrgView):
         """Remove the membership of the user. The Owner cannot leave."""
         if self.membership.role == Role.OWNER:
             raise RuleError(OWNER_LEAVE_TEXT)
-        self.membership.delete()
+        deleted, _ = (
+            Membership.objects.filter(pk=self.membership.pk)
+            .exclude(role=Role.OWNER)
+            .delete()
+        )
+        if not deleted:
+            raise RuleError(OWNER_LEAVE_TEXT)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -154,8 +161,12 @@ class TransferOwnershipView(OrgView):
         if target.pk == self.membership.pk:
             raise RuleError(OWNER_TRANSFER_TEXT)
         with transaction.atomic():
-            self.membership.role = Role.ADMIN
-            self.membership.save(update_fields=["role"])
-            target.role = Role.OWNER
-            target.save(update_fields=["role"])
+            demoted = Membership.objects.filter(
+                pk=self.membership.pk, role=Role.OWNER
+            ).update(role=Role.ADMIN)
+            if not demoted:
+                raise PermissionDenied()
+            promoted = Membership.objects.filter(pk=target.pk).update(role=Role.OWNER)
+            if not promoted:
+                raise NotFound()
         return Response(status=status.HTTP_204_NO_CONTENT)

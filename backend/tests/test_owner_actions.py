@@ -3,11 +3,16 @@ from collections.abc import Callable
 from typing import Any
 
 import pytest
+from django.shortcuts import get_object_or_404
 from django.urls import reverse
+from pytest import MonkeyPatch
+from rest_framework.request import Request
+from rest_framework.response import Response
 from rest_framework.test import APIClient
 
 from accounts.models import User
 from orgs.models import Membership, Org, Role
+from orgs.views import TransferOwnershipView
 from tests.tenantapp.models import Widget
 
 pytestmark = pytest.mark.django_db
@@ -177,3 +182,44 @@ def test_a_deactivated_org_returns_404_and_leaves_the_list(
         for name in ("org-detail", "member-list", "widget-list"):
             url = reverse(name, kwargs={"org_id": org.id})
             assert client_for(user).get(url).status_code == 404
+
+
+@pytest.mark.parametrize(
+    ("rival", "status_code", "owner_stays"),
+    [("transfer", 403, False), ("leave", 404, True)],
+)
+def test_a_change_between_the_check_and_the_save_gives_no_500_and_one_owner(
+    rival: str,
+    status_code: int,
+    owner_stays: bool,
+    org: Org,
+    owner: Membership,
+    target: Membership,
+    make_user: MakeUser,
+    add_member: AddMember,
+    client_for: ClientFor,
+    monkeypatch: MonkeyPatch,
+) -> None:
+    other = add_member(org, make_user("other@example.com"), Role.OPERATOR)
+    original = TransferOwnershipView.post
+
+    def post_after_rival(
+        view: TransferOwnershipView, request: Request, org_id: str
+    ) -> Response:
+        monkeypatch.setattr(TransferOwnershipView, "post", original)
+        transfer(client_for(owner.user), org, other.pk)
+        return original(view, request, org_id)
+
+    def load_then_delete(*args: Any, **kwargs: Any) -> Any:
+        found = get_object_or_404(*args, **kwargs)
+        Membership.objects.filter(pk=found.pk).delete()
+        return found
+
+    if rival == "transfer":
+        monkeypatch.setattr(TransferOwnershipView, "post", post_after_rival)
+    else:
+        monkeypatch.setattr("orgs.views.get_object_or_404", load_then_delete)
+    response = transfer(client_for(owner.user), org, target.pk)
+    assert response.status_code == status_code
+    expected = owner if owner_stays else other
+    assert list(owners_of(org)) == [expected]
