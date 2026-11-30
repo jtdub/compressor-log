@@ -95,6 +95,16 @@ describe("LoginPage", () => {
     },
   );
 
+  it("puts each link in its own paragraph", async () => {
+    stubLogin(() => jsonResponse({}, 200), false, true);
+    renderApp("/login");
+    const signUp = await screen.findByRole("link", { name: "Sign up" });
+    const forgot = screen.getByRole("link", { name: "Forgot password" });
+    expect(forgot.parentElement?.tagName).toBe("P");
+    expect(signUp.parentElement?.tagName).toBe("P");
+    expect(forgot.parentElement).not.toBe(signUp.parentElement);
+  });
+
   it.each([
     [true, "shows"],
     [false, "hides"],

@@ -92,8 +92,14 @@ export default function LoginPage() {
           Log in
         </button>
       </form>
-      <Link to="/forgot-password">Forgot password</Link>
-      {saasMode && <Link to="/signup">Sign up</Link>}
+      <p>
+        <Link to="/forgot-password">Forgot password</Link>
+      </p>
+      {saasMode && (
+        <p>
+          <Link to="/signup">Sign up</Link>
+        </p>
+      )}
     </main>
   );
 }
