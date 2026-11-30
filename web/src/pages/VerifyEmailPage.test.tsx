@@ -185,4 +185,32 @@ describe("VerifyEmailPage", () => {
     expect(screen.getByRole("alert").textContent).toBe("Second key is bad.");
     expect(postsOf(stub)).toHaveLength(2);
   });
+
+  it("sends the key only after the session check ends", async () => {
+    let endSession: (response: Response) => void = () => {};
+    const session = new Promise<Response>((resolve) => {
+      endSession = resolve;
+    });
+    const stub = stubRoutes({
+      [ROUTES.session]: () => session,
+      [ROUTES.verifyEmail]: () => jsonResponse({}, 401),
+    });
+    renderApp(`/verify-email/${ENCODED_KEY}`);
+    await act(async () => {});
+    expect(postsOf(stub)).toHaveLength(0);
+    await act(async () => endSession(noSession()));
+    expect(postsOf(stub)).toHaveLength(1);
+    expect(
+      await screen.findByText("Your email address is verified."),
+    ).toBeTruthy();
+  });
+
+  it("announces the success text in the same status element", async () => {
+    stubVerify(() => jsonResponse({}, 401));
+    renderApp(`/verify-email/${ENCODED_KEY}`);
+    const status = await screen.findByRole("status");
+    await screen.findByText("Your email address is verified.");
+    expect(screen.getByRole("status")).toBe(status);
+    expect(status.textContent).toBe("Your email address is verified.");
+  });
 });

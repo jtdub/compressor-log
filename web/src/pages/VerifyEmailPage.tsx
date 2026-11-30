@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 
 import { verifyEmail } from "../api/auth";
+import { useAuth } from "../auth/AuthContext";
 import { FALLBACK_TEXT, type FormErrors } from "../api/errors";
 import { formErrorTexts } from "./FormErrors";
 
@@ -13,26 +14,32 @@ export default function VerifyEmailPage() {
   return <KeyCheck key={key} verifyKey={key} />;
 }
 
-/** Send the key one time, because a key works one time. */
+/** Send the key one time, because a key works one time. Wait for the session check, because it sets the CSRF cookie. */
 function KeyCheck({ verifyKey: key }: { verifyKey: string }) {
   const [outcome, setOutcome] = useState<Outcome>("checking");
   const sentKey = useRef<string | null>(null);
+  const sessionChecked = useAuth().state.status !== "loading";
 
   useEffect(() => {
-    if (sentKey.current === key) {
+    if (!sessionChecked || sentKey.current === key) {
       return;
     }
     sentKey.current = key;
     verifyEmail(key)
       .then((result) => setOutcome(result.ok ? "verified" : result))
       .catch(() => setOutcome({ errors: { form: FALLBACK_TEXT, fields: {} } }));
-  }, [key]);
+  }, [key, sessionChecked]);
 
   return (
     <main>
       <h1>Verify your email address</h1>
-      {outcome === "checking" && <p role="status">The app checks your link.</p>}
-      {outcome === "verified" && <p>Your email address is verified.</p>}
+      {(outcome === "checking" || outcome === "verified") && (
+        <p role="status">
+          {outcome === "verified"
+            ? "Your email address is verified."
+            : "The app checks your link."}
+        </p>
+      )}
       {typeof outcome === "object" &&
         formErrorTexts(outcome.errors, []).map((text) => (
           <p key={text} role="alert">
