@@ -1,11 +1,96 @@
 import { useEffect, useState } from "react";
 
+import { Link } from "react-router";
+
 import { api } from "../api/client";
+import { useSaasMode } from "../api/config";
+import { FALLBACK_TEXT } from "../api/errors";
+import type { components } from "../api/schema";
 import { useAuth } from "../auth/AuthContext";
 
 const HEALTH_TIMEOUT_MS = 5000;
 
 type ApiStatus = "checking" | "ok" | "not available";
+type Org = components["schemas"]["Org"];
+type OrgsState =
+  | { status: "loading" }
+  | { status: "error" }
+  | { status: "ready"; orgs: Org[] };
+
+const ROLE_NAMES: Record<Org["role"], string> = {
+  owner: "Owner",
+  admin: "Admin",
+  operator: "Operator",
+};
+const INVITE_TEXT =
+  "You need an invite to join an organization. Ask an owner or an admin to send you one.";
+
+async function readOrgs(): Promise<OrgsState> {
+  try {
+    const { data } = await api.GET("/api/v1/orgs/");
+    return data ? { status: "ready", orgs: data } : { status: "error" };
+  } catch {
+    return { status: "error" };
+  }
+}
+
+function useOrgs(): OrgsState {
+  const [orgs, setOrgs] = useState<OrgsState>({ status: "loading" });
+  useEffect(() => {
+    let active = true;
+    readOrgs().then((result) => {
+      if (active) {
+        setOrgs(result);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+  return orgs;
+}
+
+function NoOrgHint() {
+  const saasMode = useSaasMode();
+  if (saasMode === null) {
+    return null;
+  }
+  return saasMode ? (
+    <p>
+      <Link to="/orgs/new">Create an organization</Link>
+    </p>
+  ) : (
+    <p>{INVITE_TEXT}</p>
+  );
+}
+
+function OrgSection() {
+  const orgs = useOrgs();
+  const isEmpty = orgs.status === "ready" && orgs.orgs.length === 0;
+  const statusText =
+    orgs.status === "loading"
+      ? "Loading your organizations."
+      : isEmpty
+        ? "You are not a member of an organization."
+        : "";
+  return (
+    <section>
+      <h2>Your organizations</h2>
+      <p role="status">{statusText}</p>
+      {orgs.status === "error" && <p role="alert">{FALLBACK_TEXT}</p>}
+      {orgs.status === "ready" && !isEmpty && (
+        <ul>
+          {orgs.orgs.map((org) => (
+            <li key={org.id}>
+              {org.name}: {ROLE_NAMES[org.role]}
+            </li>
+          ))}
+        </ul>
+      )}
+      {isEmpty && <NoOrgHint />}
+    </section>
+  );
+}
 
 async function readApiStatus(signal: AbortSignal): Promise<ApiStatus> {
   try {
@@ -53,6 +138,7 @@ export default function HomePage() {
       <h1>compressor-log</h1>
       {state.status === "user" && <p>Logged in as {state.email}</p>}
       <p>API: {status}</p>
+      <OrgSection />
       <button type="button" onClick={handleLogout}>
         Log out
       </button>

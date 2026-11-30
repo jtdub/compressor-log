@@ -48,6 +48,7 @@ export const ROUTES = {
   passwordReset: `POST ${AUTH_PATH}/password/reset`,
   config: "GET /api/v1/config/",
   health: "GET /api/v1/health/",
+  orgs: "GET /api/v1/orgs/",
 };
 
 /** Answer of the session endpoint for a logged-in user. */
