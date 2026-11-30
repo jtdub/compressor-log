@@ -1,8 +1,7 @@
 import { withCsrfToken } from "./client";
-import { toFormErrors, type FormErrors } from "./errors";
+import { CSRF_FAILED_TEXT, toFormErrors, type FormErrors } from "./errors";
 
 const BASE_PATH = "/api/auth/browser/v1";
-const CSRF_FAILED_TEXT = "Your session expired. Reload the page and try again.";
 
 /** Result of a login: success, or the error texts to show. */
 export type AuthResult =

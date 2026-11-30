@@ -49,6 +49,7 @@ export const ROUTES = {
   config: "GET /api/v1/config/",
   health: "GET /api/v1/health/",
   orgs: "GET /api/v1/orgs/",
+  orgCreate: "POST /api/v1/orgs/",
 };
 
 /** Answer of the session endpoint for a logged-in user. */
