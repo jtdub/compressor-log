@@ -169,6 +169,7 @@ def accept_invite(request: Request, invite: Invite, data: dict[str, str]) -> Mem
         PermissionDenied: If the login and the address do not fit.
         RuleError: If another request made the same user.
     """
+    new_user = None
     try:
         with transaction.atomic():
             Invite.objects.select_for_update(of=("self",)).filter(pk=invite.pk).first()
@@ -182,16 +183,13 @@ def accept_invite(request: Request, invite: Invite, data: dict[str, str]) -> Mem
             elif User.objects.filter(email__iexact=locked.email).exists():
                 raise PermissionDenied(LOGIN_REQUIRED)
             else:
-                user = create_invited_user(locked, data)
-                login(
-                    request,
-                    user,
-                    backend="django.contrib.auth.backends.ModelBackend",
-                )
+                user = new_user = create_invited_user(locked, data)
             membership, _ = Membership.objects.get_or_create(
                 org=locked.org, user=user, defaults={"role": locked.role}
             )
             Invite.objects.filter(pk=locked.pk).update(accepted_at=timezone.now())
-            return membership
     except IntegrityError as error:
         raise RuleError(CHANGED_TEXT) from error
+    if new_user is not None:
+        login(request, new_user, backend="django.contrib.auth.backends.ModelBackend")
+    return membership
