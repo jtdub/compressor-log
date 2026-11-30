@@ -1,7 +1,7 @@
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import App from "./App";
+import { renderApp } from "./test/render";
 import { jsonResponse, stubFetch } from "./test/http";
 
 describe("App", () => {
@@ -13,7 +13,7 @@ describe("App", () => {
 
   it("shows the app name", () => {
     stubFetch(() => new Promise<Response>(() => {}));
-    render(<App />);
+    renderApp("/");
     expect(
       screen.getByRole("heading", { name: "compressor-log" }),
     ).toBeTruthy();
@@ -22,13 +22,13 @@ describe("App", () => {
 
   it("shows API: ok when the health request succeeds", async () => {
     stubFetch(async () => jsonResponse({ status: "ok" }, 200));
-    render(<App />);
+    renderApp("/");
     expect(await screen.findByText("API: ok")).toBeTruthy();
   });
 
   it("shows API: not available when the API returns 503", async () => {
     stubFetch(async () => jsonResponse({ status: "unavailable" }, 503));
-    render(<App />);
+    renderApp("/");
     expect(await screen.findByText("API: not available")).toBeTruthy();
   });
 
@@ -36,7 +36,7 @@ describe("App", () => {
     stubFetch(async () => {
       throw new TypeError("Failed to fetch");
     });
-    render(<App />);
+    renderApp("/");
     expect(await screen.findByText("API: not available")).toBeTruthy();
   });
 
@@ -50,7 +50,7 @@ describe("App", () => {
           );
         }),
     );
-    render(<App />);
+    renderApp("/");
     expect(screen.getByText("API: checking")).toBeTruthy();
     await act(() => vi.advanceTimersByTimeAsync(4999));
     expect(screen.getByText("API: checking")).toBeTruthy();

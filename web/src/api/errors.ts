@@ -4,7 +4,7 @@ export type FormErrors = {
   fields: Record<string, string>;
 };
 
-const FALLBACK_TEXT = "The request failed. Try again.";
+export const FALLBACK_TEXT = "The request failed. Try again.";
 
 type Body = Record<string, unknown>;
 

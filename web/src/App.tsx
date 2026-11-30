@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
+import { Route, Routes } from "react-router";
 
 import { api } from "./api/client";
+import LoginPage from "./pages/LoginPage";
 
 const HEALTH_TIMEOUT_MS = 5000;
 
@@ -15,8 +17,7 @@ async function readApiStatus(signal: AbortSignal): Promise<ApiStatus> {
   }
 }
 
-/** Show the name of the app and the state of the API. */
-export default function App() {
+function StatusPage() {
   const [status, setStatus] = useState<ApiStatus>("checking");
 
   useEffect(() => {
@@ -41,5 +42,15 @@ export default function App() {
       <h1>compressor-log</h1>
       <p>API: {status}</p>
     </main>
+  );
+}
+
+/** Hold the routes of the app. */
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/" element={<StatusPage />} />
+      <Route path="/login" element={<LoginPage />} />
+    </Routes>
   );
 }
