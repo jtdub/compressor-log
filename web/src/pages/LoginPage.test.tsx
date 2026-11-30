@@ -89,9 +89,9 @@ describe("LoginPage", () => {
     renderApp("/login");
     await screen.findByLabelText("Email address");
     await waitFor(() =>
-      expect(screen.queryByRole("link", { name: "Sign up" }) !== null).toBe(
-        saasMode,
-      ),
+      expect(
+        screen.queryByRole("link", { name: "Sign up" })?.getAttribute("href"),
+      ).toBe(saasMode ? "/signup" : undefined),
     );
   });
 

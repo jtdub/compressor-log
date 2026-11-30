@@ -66,17 +66,23 @@ describe("SignupPage", () => {
     expect(screen.getAllByRole("heading")).toHaveLength(1);
   });
 
-  it("shows Sign-up is closed when the config request fails", async () => {
-    stubRoutes({
-      [ROUTES.session]: noSession,
-      [ROUTES.config]: () => {
+  it.each([
+    [
+      "a network failure",
+      () => {
         throw new TypeError("Failed to fetch");
       },
-    });
-    renderApp("/signup");
-    expect(await screen.findByText("Sign-up is closed")).toBeTruthy();
-    expect(screen.queryByLabelText("Email address")).toBeNull();
-  });
+    ],
+    ["a 500 answer", () => jsonResponse({ detail: "Server error." }, 500)],
+  ])(
+    "shows Sign-up is closed after %s of the config request",
+    async (_name, answer) => {
+      stubRoutes({ [ROUTES.session]: noSession, [ROUTES.config]: answer });
+      renderApp("/signup");
+      expect(await screen.findByText("Sign-up is closed")).toBeTruthy();
+      expect(screen.queryByLabelText("Email address")).toBeNull();
+    },
+  );
 
   it("shows Check your email for the 401 answer with the pending flow", async () => {
     const logs = (["log", "info", "debug", "warn", "error"] as const).map(
