@@ -166,8 +166,9 @@ def test_post_creates_one_invite_and_sends_one_message_after_the_commit(
 def test_the_client_cannot_set_the_sender_or_the_org(
     org: Org, url: str, owner_client: APIClient, make_user: MakeUser, make_org: MakeOrg
 ) -> None:
-    other = make_org("Org B", make_user("owner-b@example.com"))
-    forged = {"invited_by": str(other.pk), "org": str(other.pk)}
+    stranger = make_user("owner-b@example.com")
+    other = make_org("Org B", stranger)
+    forged = {"invited_by": str(stranger.pk), "org": str(other.pk)}
     response = owner_client.post(
         url, {"email": "x@example.com", "role": "admin", **forged}, format="json"
     )
