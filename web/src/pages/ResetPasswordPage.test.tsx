@@ -233,4 +233,37 @@ describe("ResetPasswordPage", () => {
     expect(await screen.findByText(SUCCESS_TEXT)).toBeTruthy();
     expect(postsOf(stub)).toHaveLength(1);
   });
+
+  it("shows the login form after a reset ends the session of a logged-in visitor", async () => {
+    let reset = false;
+    stubRoutes({
+      [ROUTES.session]: () =>
+        reset ? noSession() : userSession("owner@example.com"),
+      [ROUTES.passwordReset]: () => {
+        reset = true;
+        return jsonResponse({}, 200);
+      },
+      [ROUTES.config]: () => jsonResponse({ saas_mode: false }, 200),
+    });
+    renderApp(PATH);
+    await submit();
+    fireEvent.click(await screen.findByRole("link", { name: "Log in" }));
+    expect(await screen.findByLabelText("Email address")).toBeTruthy();
+  });
+
+  it("removes an old error after a good try", async () => {
+    const answers = [
+      () => new Response("<h1>CSRF failed</h1>", { status: 403 }),
+      () => jsonResponse({}, 401),
+    ];
+    stubReset(() => answers.shift()!());
+    renderApp(PATH);
+    await submit();
+    expect((await screen.findByRole("alert")).textContent).toBe(CSRF_TEXT);
+    fireEvent.click(screen.getByRole("button", { name: "Set new password" }));
+    await waitFor(() =>
+      expect(screen.getByRole("status").textContent).toBe(SUCCESS_TEXT),
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
 });

@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router";
 
 import { resetPassword } from "../api/auth";
 import { FALLBACK_TEXT, type FormErrors } from "../api/errors";
+import { useAuth } from "../auth/AuthContext";
 import { FieldError, formErrorTexts } from "./FormErrors";
 
 const SHOWN_FIELDS = ["password"];
@@ -14,6 +15,7 @@ export default function ResetPasswordPage() {
   const [done, setDone] = useState(false);
   const [errors, setErrors] = useState<FormErrors | null>(null);
   const [busy, setBusy] = useState(false);
+  const { refresh } = useAuth();
   const heading = useRef<HTMLHeadingElement>(null);
   const keyRejected = errors?.fields.key !== undefined;
   const formGone = done || keyRejected;
@@ -32,6 +34,9 @@ export default function ResetPasswordPage() {
       const result = await resetPassword(key, String(data.get("password")));
       setDone(result.ok);
       setErrors(result.ok ? null : result.errors);
+      if (result.ok) {
+        await refresh().catch(() => undefined);
+      }
     } catch {
       setErrors({ form: FALLBACK_TEXT, fields: {} });
     } finally {
