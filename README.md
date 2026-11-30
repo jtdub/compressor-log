@@ -64,6 +64,7 @@ Compose reads the file `.env`. Compose publishes each port on `127.0.0.1` only.
 | `DEFAULT_FROM_EMAIL` | `compressor-log@localhost` | The sender address of each email. |
 | `MAILPIT_PORT` | `8025` | The Mailpit inbox port on your host. |
 | `MAILPIT_SMTP_PORT` | `1025` | The Mailpit SMTP port on your host. |
+| `NUM_PROXIES` | `0` | The count of proxies in front of the API. With `0`, each request limit uses the address of the direct client and ignores `X-Forwarded-For`. Issue #20 sets the real count for production. |
 | `SAAS_MODE` | `false` | Turns on the features of the hosted service. |
 | `FRONTEND_URL` | `http://localhost:5173` | The address of the web app. Email links and the CSRF check use it. Compose sets it from `WEB_PORT`. |
 | `API_PORT` | `8000` | The API port on your host. |
@@ -160,6 +161,11 @@ The org API is at `/api/v1/orgs/`. It needs a logged-in user.
 - A revoked, used, or expired invite returns 404 on both endpoints.
 - One user can send 30 invites each hour. Each `POST` counts, also a `POST` that returns 400. A send again counts in the same limit.
 - A user who is not a member of the org gets 404.
+- `POST /api/v1/invites/lookup/` with `token` shows an invite to the person who holds the link. This endpoint is public and needs no login. It returns `org_name`, `email`, `role`, and `account_exists`.
+- The token is in the body, so the access log does not hold it. A `GET` returns 405.
+- Lookup returns 404 with the same text in each of these cases. The token is unknown, expired, revoked, or used. The org is turned off. The sender is not an Owner or an Admin of the org now.
+- The user who sends an invite again becomes the sender. A resent invite works while that user is an Owner or an Admin.
+- One client address can make 20 lookups each minute. The 21st returns 429.
 
 ### Tenant data
 

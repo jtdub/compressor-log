@@ -120,3 +120,18 @@ class InviteSerializer(serializers.ModelSerializer[Invite]):
                 "This address belongs to a member of the organization."
             )
         return email
+
+
+class InviteLookupSerializer(serializers.Serializer[dict[str, str]]):
+    """Token of an invite link."""
+
+    token = serializers.CharField(max_length=200)
+
+
+class InviteLookupResultSerializer(serializers.Serializer[dict[str, object]]):
+    """What a person sees about an open invite before the person accepts it."""
+
+    org_name = serializers.CharField(read_only=True)
+    email = serializers.EmailField(read_only=True)
+    role = serializers.CharField(read_only=True)
+    account_exists = serializers.BooleanField(read_only=True)

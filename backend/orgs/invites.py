@@ -7,13 +7,14 @@ from datetime import timedelta
 from django.conf import settings
 from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
+from django.db.models import Exists, OuterRef
 from django.http import Http404
 from django.template.loader import render_to_string
 from django.utils import timezone
 
 from accounts.models import User
 from orgs.exceptions import RuleError
-from orgs.models import Invite, Org, Role
+from orgs.models import Invite, Membership, Org, Role
 
 INVITE_LIFETIME = timedelta(days=7)
 
@@ -92,3 +93,23 @@ def resend_invite(invite: Invite, sender: User) -> None:
             raise Http404
         invite.invited_by = sender
         transaction.on_commit(lambda: send_invite_email(invite, token))
+
+
+def find_open_invite(token: str) -> Invite | None:
+    """Return the open invite for the token, or None when the link does not work.
+
+    The invite works only while its org is active and its sender is an Owner or
+    an Admin of that org.
+    """
+    sender_may_invite = Membership.objects.filter(
+        org_id=OuterRef("org_id"),
+        user_id=OuterRef("invited_by_id"),
+        role__in=(Role.OWNER, Role.ADMIN),
+    )
+    return (
+        Invite.objects.open()
+        .filter(token_hash=hash_token(token), org__is_active=True)
+        .filter(Exists(sender_may_invite))
+        .select_related("org")
+        .first()
+    )
