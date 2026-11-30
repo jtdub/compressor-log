@@ -65,6 +65,7 @@ Compose reads the file `.env`. Compose publishes each port on `127.0.0.1` only.
 | `MAILPIT_PORT` | `8025` | The Mailpit inbox port on your host. |
 | `MAILPIT_SMTP_PORT` | `1025` | The Mailpit SMTP port on your host. |
 | `SAAS_MODE` | `false` | Turns on the features of the hosted service. |
+| `FRONTEND_URL` | `http://localhost:5173` | The address of the web app. Email links and the CSRF check use it. Compose sets it from `WEB_PORT`. |
 | `API_PORT` | `8000` | The API port on your host. |
 | `WEB_PORT` | `5173` | The web app port on your host. |
 
@@ -127,6 +128,17 @@ Compose starts Mailpit. Mailpit keeps each email in memory and shows it at `http
 ```bash
 docker compose exec api python manage.py sendtestemail you@example.com
 ```
+
+### Account API
+
+The account API is at `/api/auth/browser/v1/`. It handles sign-up, email verification, login, logout, and password reset. It is not in `openapi/schema.yaml`.
+
+- Sign-up needs `SAAS_MODE=true`. If `SAAS_MODE` is `false`, sign-up returns 403.
+- A user must verify the email address before the first login. A self-hosted install needs working SMTP, because a user from `createsuperuser` also gets a verification email at the first login through the API.
+- Set `FRONTEND_URL` to the address of the web app. The links in the emails and the CSRF check use it.
+- The API accepts a session cookie with a CSRF token only. It does not accept HTTP Basic.
+- If `FRONTEND_URL` starts with `https://`, the session cookie and the CSRF cookie get the `Secure` flag. A browser does not send a `Secure` cookie over plain HTTP.
+- The API does not change the email address or the password of a logged-in user. Those endpoints return 404.
 
 ## Web
 

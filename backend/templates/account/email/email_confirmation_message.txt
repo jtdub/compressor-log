@@ -1,0 +1,9 @@
+{% extends "account/email/base_message.txt" %}
+
+{% block content %}You, or another person, used this email address to make an account on compressor-log.
+
+To confirm the address, open this link:
+
+{{ activate_url }}
+
+If you did not make an account, ignore this email.{% endblock content %}
