@@ -73,6 +73,7 @@ describe("CreateOrgPage", () => {
     renderCreatePage();
     expect(await screen.findByLabelText("Name")).toBeTruthy();
     expect(screen.getAllByRole("heading")).toHaveLength(1);
+    expect(screen.getByRole("heading", { level: 1 })).toBeTruthy();
   });
 
   it("sends a visitor without a session to the login page", async () => {
@@ -171,6 +172,22 @@ describe("CreateOrgPage", () => {
     renderCreatePage();
     await submit();
     expect((await screen.findByRole("alert")).textContent).toBe(CSRF_TEXT);
+  });
+
+  it("shows the request failed text for a 500 answer with an HTML body", async () => {
+    stubCreate(() => new Response("<h1>Server Error</h1>", { status: 500 }));
+    renderCreatePage();
+    await submit();
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "The request failed. Try again.",
+    );
+  });
+
+  it("shows the detail text of a 404 answer, not the limit text", async () => {
+    stubCreate(() => jsonResponse({ detail: "Not found." }, 404));
+    renderCreatePage();
+    await submit();
+    expect((await screen.findByRole("alert")).textContent).toBe("Not found.");
   });
 
   it("shows the request failed text and allows a new try after a network failure", async () => {

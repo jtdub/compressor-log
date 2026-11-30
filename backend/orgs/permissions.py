@@ -13,7 +13,8 @@ VERIFY_TEXT = "Verify your email address before you create an organization."
 class CanCreateOrg(BasePermission):
     """Allow a read. Allow a create only for a verified user on the hosted service.
 
-    A refusal sets `message` to the text of its cause. The hosted-service check wins.
+    A refusal sets `message` to the text of its cause.
+    When both causes apply, the hosted-service text comes first.
     """
 
     def has_permission(self, request: Request, view: APIView) -> bool:
