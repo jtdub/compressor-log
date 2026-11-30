@@ -43,6 +43,7 @@ describe("auth", () => {
 
   describe("login", () => {
     it("sends X-CSRFToken from the cookie and the credentials as JSON", async () => {
+      document.cookie = "other_csrftoken=wrong; path=/";
       setCsrfCookie("cookie-token");
       const stub = stubFetch(async () => jsonResponse({}, 200));
       expect(await login("a@example.com", "pw")).toEqual({ ok: true });
