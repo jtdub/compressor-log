@@ -4,6 +4,7 @@ import { AuthProvider, RequireAuth } from "./auth/AuthContext";
 import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/LoginPage";
 import SignupPage from "./pages/SignupPage";
+import VerifyEmailPage from "./pages/VerifyEmailPage";
 
 /** Hold the auth state and the routes of the app. */
 export default function App() {
@@ -12,6 +13,7 @@ export default function App() {
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />
+        <Route path="/verify-email/:key" element={<VerifyEmailPage />} />
         <Route
           path="/"
           element={

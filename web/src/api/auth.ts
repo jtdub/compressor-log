@@ -13,6 +13,9 @@ export type AuthResult =
 export type SignupResult =
   { ok: true } | { ok: false; closed: boolean; errors: FormErrors };
 
+/** Result of an email verification: success, or the error texts to show. */
+export type VerifyResult = { ok: true } | { ok: false; errors: FormErrors };
+
 type SessionBody = {
   status?: number;
   data?: {
@@ -92,6 +95,23 @@ export async function signup(
   return {
     ok: false,
     closed,
+    errors:
+      status === 403
+        ? { form: CSRF_FAILED_TEXT, fields: {} }
+        : toFormErrors(body),
+  };
+}
+
+/** Verify an email address with the key of the verification link. */
+export async function verifyEmail(key: string): Promise<VerifyResult> {
+  const { status, body } = await request("POST", "/auth/email/verify", {
+    key,
+  });
+  if (status === 200 || status === 401) {
+    return { ok: true };
+  }
+  return {
+    ok: false,
     errors:
       status === 403
         ? { form: CSRF_FAILED_TEXT, fields: {} }
