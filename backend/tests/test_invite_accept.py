@@ -24,7 +24,7 @@ MakeUser = Callable[[str], User]
 MakeOrg = Callable[[str, User], Org]
 AddMember = Callable[[Org, User, Role], Membership]
 ClientFor = Callable[[User], APIClient]
-Closed = Callable[[Org, User, Invite], None]
+Closed = Callable[[Org, User, Invite], object]
 
 TOKEN = "good-token"
 GUEST = "guest@example.com"
@@ -187,52 +187,38 @@ def test_the_client_cannot_choose_the_address_the_org_or_the_role(
     assert membership_count(other_org) == 1
 
 
-def invite_expired(org: Org, owner: User, invite: Invite) -> None:
-    Invite.objects.filter(pk=invite.pk).update(
-        expires_at=timezone.now() - timedelta(seconds=1)
+def invite_field(**fields: Any) -> Closed:
+    return lambda org, owner, invite: Invite.objects.filter(pk=invite.pk).update(
+        **fields
     )
 
 
-def invite_revoked(org: Org, owner: User, invite: Invite) -> None:
-    Invite.objects.filter(pk=invite.pk).update(revoked_at=timezone.now())
+def member_field(**fields: Any) -> Closed:
+    return lambda org, owner, invite: Membership.objects.filter(
+        org=org, user=owner
+    ).update(**fields)
 
 
-def invite_used(org: Org, owner: User, invite: Invite) -> None:
-    Invite.objects.filter(pk=invite.pk).update(accepted_at=timezone.now())
+CLOSED = {
+    "expired": invite_field(expires_at=timezone.now() - timedelta(seconds=1)),
+    "revoked": invite_field(revoked_at=timezone.now()),
+    "used": invite_field(accepted_at=timezone.now()),
+    "no-sender": invite_field(invited_by=None),
+    "org-inactive": lambda org, owner, invite: Org.objects.filter(pk=org.pk).update(
+        is_active=False
+    ),
+    "sender-left": lambda org, owner, invite: Membership.objects.filter(
+        org=org, user=owner
+    ).delete(),
+    "sender-is-an-operator": member_field(role=Role.OPERATOR),
+}
 
 
-def org_inactive(org: Org, owner: User, invite: Invite) -> None:
-    Org.objects.filter(pk=org.pk).update(is_active=False)
-
-
-def sender_left(org: Org, owner: User, invite: Invite) -> None:
-    Membership.objects.filter(org=org, user=owner).delete()
-
-
-def sender_is_an_operator(org: Org, owner: User, invite: Invite) -> None:
-    Membership.objects.filter(org=org, user=owner).update(role=Role.OPERATOR)
-
-
-def no_sender(org: Org, owner: User, invite: Invite) -> None:
-    Invite.objects.filter(pk=invite.pk).update(invited_by=None)
-
-
-@pytest.mark.parametrize(
-    "close",
-    [
-        invite_expired,
-        invite_revoked,
-        invite_used,
-        org_inactive,
-        sender_left,
-        sender_is_an_operator,
-        no_sender,
-    ],
-)
+@pytest.mark.parametrize("state", CLOSED)
 def test_a_closed_invite_returns_404_and_makes_no_user_and_no_membership(
-    url: str, org: Org, owner: User, invite: Invite, close: Closed
+    url: str, org: Org, owner: User, invite: Invite, state: str
 ) -> None:
-    close(org, owner, invite)
+    CLOSED[state](org, owner, invite)
     response = accept(APIClient(), url, password=STRONG)
     assert response.status_code == 404
     assert response.json() == {"detail": "This invite is not valid."}
