@@ -5,6 +5,7 @@ import CreateOrgPage from "./pages/CreateOrgPage";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/LoginPage";
+import OrgSettingsPage from "./pages/OrgSettingsPage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
 import SignupPage from "./pages/SignupPage";
 import VerifyEmailPage from "./pages/VerifyEmailPage";
@@ -24,6 +25,14 @@ export default function App() {
           element={
             <RequireAuth>
               <CreateOrgPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/orgs/:orgId/settings"
+          element={
+            <RequireAuth>
+              <OrgSettingsPage />
             </RequireAuth>
           }
         />

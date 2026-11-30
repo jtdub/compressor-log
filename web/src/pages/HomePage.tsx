@@ -83,7 +83,8 @@ function OrgSection() {
         <ul>
           {orgs.orgs.map((org) => (
             <li key={org.id}>
-              {org.name}: {ROLE_NAMES[org.role]}
+              <Link to={`/orgs/${org.id}/settings`}>{org.name}</Link>:{" "}
+              {ROLE_NAMES[org.role]}
             </li>
           ))}
         </ul>
