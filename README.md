@@ -169,8 +169,7 @@ The org API is at `/api/v1/orgs/`. It needs a logged-in user.
 - `POST /api/v1/invites/accept/` with `token` makes the person a member. It returns `org_id` and `role`. The role is the role of the invite. The request needs the CSRF token.
 - A person with no account sends `password`, and can send `first_name` and `last_name`. The endpoint makes the account with a verified email address and logs the person in. A weak or missing password returns 400.
 - A person who is logged in with another address gets 403 with the code `wrong_account`. The session does not change. An address that has an account and has no login gets 403 with the code `login_required`.
-- Accept uses the rules of lookup for a closed invite and returns 404. A second accept of the same token returns 404.
-- One client address can make 10 accepts each minute. The 11th returns 429.
+- A closed invite returns 404, as in lookup. A second accept of the same token returns 404. One client address can make 10 accepts each minute.
 
 ### Tenant data
 

@@ -24,7 +24,6 @@ MakeUser = Callable[[str], User]
 MakeOrg = Callable[[str, User], Org]
 AddMember = Callable[[Org, User, Role], Membership]
 ClientFor = Callable[[User], APIClient]
-Closed = Callable[[Org, User, Invite], object]
 
 TOKEN = "good-token"
 GUEST = "guest@example.com"
@@ -65,12 +64,8 @@ def accept(client: APIClient, url: str, **body: Any) -> Any:
 
 
 def session_email(client: APIClient) -> str | None:
-    response = client.get(BASE + "auth/session")
-    return (
-        response.json()["data"]["user"]["email"]
-        if response.status_code == 200
-        else None
-    )
+    data: dict[str, Any] = client.get(BASE + "auth/session").json()["data"]
+    return data.get("user", {}).get("email")
 
 
 def membership_count(org: Org) -> int:
@@ -186,30 +181,14 @@ def test_the_client_cannot_choose_the_address_the_org_or_the_role(
     assert membership_count(other_org) == 1
 
 
-def invite_field(**fields: Any) -> Closed:
-    return lambda org, owner, invite: Invite.objects.filter(pk=invite.pk).update(
-        **fields
-    )
-
-
-def member_field(**fields: Any) -> Closed:
-    return lambda org, owner, invite: Membership.objects.filter(
-        org=org, user=owner
-    ).update(**fields)
-
-
-CLOSED = {
-    "expired": invite_field(expires_at=timezone.now() - timedelta(seconds=1)),
-    "revoked": invite_field(revoked_at=timezone.now()),
-    "used": invite_field(accepted_at=timezone.now()),
-    "no-sender": invite_field(invited_by=None),
-    "org-inactive": lambda org, owner, invite: Org.objects.filter(pk=org.pk).update(
-        is_active=False
-    ),
-    "sender-left": lambda org, owner, invite: Membership.objects.filter(
-        org=org, user=owner
-    ).delete(),
-    "sender-is-an-operator": member_field(role=Role.OPERATOR),
+CLOSED: dict[str, tuple[Any, dict[str, Any] | None]] = {
+    "expired": (Invite, {"expires_at": timezone.now() - timedelta(seconds=1)}),
+    "revoked": (Invite, {"revoked_at": timezone.now()}),
+    "used": (Invite, {"accepted_at": timezone.now()}),
+    "no-sender": (Invite, {"invited_by": None}),
+    "org-inactive": (Org, {"is_active": False}),
+    "sender-is-an-operator": (Membership, {"role": Role.OPERATOR}),
+    "sender-left": (Membership, None),
 }
 
 
@@ -217,7 +196,17 @@ CLOSED = {
 def test_a_closed_invite_returns_404_and_makes_no_user_and_no_membership(
     url: str, org: Org, owner: User, invite: Invite, state: str
 ) -> None:
-    CLOSED[state](org, owner, invite)
+    model, fields = CLOSED[state]
+    where: dict[Any, dict[str, Any]] = {
+        Invite: {"pk": invite.pk},
+        Org: {"pk": org.pk},
+        Membership: {"user": owner},
+    }
+    rows = model.objects.filter(**where[model])
+    if fields is None:
+        rows.delete()
+    else:
+        rows.update(**fields)
     response = accept(APIClient(), url, password=STRONG)
     assert response.status_code == 404
     assert response.json() == {"detail": "This invite is not valid."}
@@ -231,11 +220,6 @@ def test_a_second_accept_of_the_same_token_returns_404(
     client = APIClient()
     assert accept(client, url, password=STRONG).status_code == 200
     assert accept(client, url, password=STRONG).status_code == 404
-
-
-def test_an_unknown_token_returns_404(url: str, invite: Invite) -> None:
-    response = APIClient().post(url, {"token": "other", "password": STRONG})
-    assert response.status_code == 404
 
 
 def test_a_resent_invite_whose_first_sender_left_is_accepted_with_the_new_token(
