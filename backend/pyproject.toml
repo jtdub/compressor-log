@@ -47,9 +47,13 @@ exclude = ["migrations/"]
 module = "allauth.*"
 ignore_missing_imports = true
 
+[[tool.mypy.overrides]]
+module = "tests.test_tenancy"
+disallow_untyped_calls = false
+
 [tool.django-stubs]
-django_settings_module = "config.settings"
+django_settings_module = "tests.settings"
 
 [tool.pytest.ini_options]
-DJANGO_SETTINGS_MODULE = "config.settings"
+DJANGO_SETTINGS_MODULE = "tests.settings"
 testpaths = ["tests"]

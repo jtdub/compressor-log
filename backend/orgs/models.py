@@ -4,6 +4,7 @@ import uuid
 
 from django.conf import settings
 from django.db import models
+from django.db.models import Model, QuerySet
 
 
 class Role(models.TextChoices):
@@ -33,6 +34,14 @@ class UnitSystem(models.TextChoices):
     IMPERIAL = "imperial", "Imperial"
 
 
+class OrgScopedQuerySet[T: Model](QuerySet[T]):
+    """Queryset that can narrow its rows to one organization."""
+
+    def for_org(self, org: "Org") -> "OrgScopedQuerySet[T]":
+        """Return only the rows of the organization."""
+        return self.filter(org=org)
+
+
 class Org(models.Model):
     """An organization that owns tenant data."""
 
@@ -52,6 +61,17 @@ class Org(models.Model):
         return self.name
 
 
+class OrgScopedModel(models.Model):
+    """Abstract base of each model that belongs to one organization."""
+
+    org = models.ForeignKey(Org, on_delete=models.CASCADE, related_name="+")
+
+    objects = OrgScopedQuerySet.as_manager()
+
+    class Meta:
+        abstract = True
+
+
 class Membership(models.Model):
     """The role of one user in one organization."""
 
@@ -64,6 +84,8 @@ class Membership(models.Model):
     )
     role = models.CharField(max_length=8, choices=Role.choices)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = OrgScopedQuerySet.as_manager()
 
     class Meta:
         constraints = [
