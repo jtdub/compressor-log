@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Route, Routes } from "react-router";
 
 import { api } from "./api/client";
+import { AuthProvider, RequireAuth } from "./auth/AuthContext";
 import LoginPage from "./pages/LoginPage";
 
 const HEALTH_TIMEOUT_MS = 5000;
@@ -45,12 +46,21 @@ function StatusPage() {
   );
 }
 
-/** Hold the routes of the app. */
+/** Hold the auth state and the routes of the app. */
 export default function App() {
   return (
-    <Routes>
-      <Route path="/" element={<StatusPage />} />
-      <Route path="/login" element={<LoginPage />} />
-    </Routes>
+    <AuthProvider>
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route
+          path="/"
+          element={
+            <RequireAuth>
+              <StatusPage />
+            </RequireAuth>
+          }
+        />
+      </Routes>
+    </AuthProvider>
   );
 }
