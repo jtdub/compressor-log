@@ -160,6 +160,7 @@ REST_FRAMEWORK = {
         "org_create": "5/day",
         "invite_send": "30/hour",
         "invite_lookup": "20/min",
+        "invite_accept": "10/min",
     },
 }
 

@@ -4,19 +4,38 @@ import hashlib
 import secrets
 from datetime import timedelta
 
+from allauth.account.models import EmailAddress
 from django.conf import settings
+from django.contrib.auth import login
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
 from django.db.models import Exists, OuterRef
 from django.http import Http404
 from django.template.loader import render_to_string
 from django.utils import timezone
+from rest_framework.exceptions import NotFound, PermissionDenied
+from rest_framework.request import Request
+from rest_framework.serializers import ValidationError
 
 from accounts.models import User
 from orgs.exceptions import RuleError
 from orgs.models import Invite, Membership, Org, Role
 
 INVITE_LIFETIME = timedelta(days=7)
+
+INVITE_NOT_VALID_TEXT = "This invite is not valid."
+
+WRONG_ACCOUNT = {
+    "detail": "You are logged in with a different email address. "
+    "Log out, then open the invite link again.",
+    "code": "wrong_account",
+}
+LOGIN_REQUIRED = {
+    "detail": "An account with this email address exists. Log in first.",
+    "code": "login_required",
+}
 
 CHANGED_TEXT = "Another invite for this address changed at the same time. Try again."
 
@@ -113,3 +132,64 @@ def find_open_invite(token: str) -> Invite | None:
         .select_related("org")
         .first()
     )
+
+
+def create_invited_user(invite: Invite, data: dict[str, str]) -> User:
+    """Create the user for the invited address, with a verified primary address.
+
+    Raises:
+        ValidationError: If the password is missing or too weak.
+    """
+    password = data.get("password")
+    if not password:
+        raise ValidationError({"password": ["This field is required."]})
+    names = {
+        "first_name": data.get("first_name", ""),
+        "last_name": data.get("last_name", ""),
+    }
+    try:
+        validate_password(password, User(email=invite.email, **names))
+    except DjangoValidationError as error:
+        raise ValidationError({"password": list(error.messages)}) from error
+    user = User.objects.create_user(invite.email, password, **names)
+    EmailAddress.objects.create(
+        user=user, email=user.email, verified=True, primary=True
+    )
+    return user
+
+
+def accept_invite(request: Request, invite: Invite, data: dict[str, str]) -> Membership:
+    """Make the person a member of the org of the invite and close the invite.
+
+    A person who has no account gets one, and a login. A person who is logged in
+    must hold the invited address.
+
+    Raises:
+        NotFound: If another request closed the invite first.
+        PermissionDenied: If the login and the address do not fit.
+        RuleError: If another request made the same user.
+    """
+    new_user = None
+    try:
+        with transaction.atomic():
+            Invite.objects.select_for_update(of=("self",)).filter(pk=invite.pk).first()
+            locked = find_open_invite(data["token"])
+            if locked is None:
+                raise NotFound(INVITE_NOT_VALID_TEXT)
+            user = request.user
+            if user.is_authenticated:
+                if user.email != locked.email:
+                    raise PermissionDenied(WRONG_ACCOUNT)
+            elif User.objects.filter(email__iexact=locked.email).exists():
+                raise PermissionDenied(LOGIN_REQUIRED)
+            else:
+                user = new_user = create_invited_user(locked, data)
+            membership, _ = Membership.objects.get_or_create(
+                org=locked.org, user=user, defaults={"role": locked.role}
+            )
+            Invite.objects.filter(pk=locked.pk).update(accepted_at=timezone.now())
+    except IntegrityError as error:
+        raise RuleError(CHANGED_TEXT) from error
+    if new_user is not None:
+        login(request, new_user, backend="django.contrib.auth.backends.ModelBackend")
+    return membership
