@@ -148,6 +148,10 @@ The org API is at `/api/v1/orgs/`. It needs a logged-in user.
 - `GET /api/v1/orgs/<org_id>/` returns one org. Each role can read it.
 - `PATCH /api/v1/orgs/<org_id>/` changes the org settings. Only the Owner can use it.
 - `PUT` and `POST` return 405.
+- `DELETE /api/v1/orgs/<org_id>/` turns the org off. Only the Owner can use it. The org and its rows stay in the database.
+- A turned-off org returns 404 for each member, and it is not in the org list.
+- `POST /api/v1/orgs/<org_id>/transfer-ownership/` with `member_id` makes another member the Owner. The old Owner becomes an Admin. Only the Owner can use it.
+- `POST /api/v1/orgs/<org_id>/leave/` removes the membership of the user. The Owner cannot leave.
 - A user who is not a member of the org gets 404.
 
 ### Tenant data

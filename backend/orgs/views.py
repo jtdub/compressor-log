@@ -4,13 +4,17 @@ from typing import cast
 
 from django.db import transaction
 from django.db.models import F, QuerySet
+from django.shortcuts import get_object_or_404
+from drf_spectacular.utils import extend_schema
+from rest_framework import status
 from rest_framework.generics import (
     ListAPIView,
     ListCreateAPIView,
-    RetrieveUpdateAPIView,
     RetrieveUpdateDestroyAPIView,
 )
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.request import Request
+from rest_framework.response import Response
 from rest_framework.serializers import BaseSerializer
 from rest_framework.throttling import BaseThrottle
 
@@ -18,16 +22,22 @@ from accounts.models import User
 from orgs.exceptions import RuleError
 from orgs.models import Membership, Org, Role
 from orgs.permissions import CanCreateOrg
-from orgs.serializers import MemberSerializer, OrgSerializer
+from orgs.serializers import MemberSerializer, OrgSerializer, TransferSerializer
 from orgs.tenancy import OrgScopedView, OrgView
 from orgs.throttles import OrgCreateThrottle
 
 OWNER_TARGET_TEXT = (
-    "You cannot change or remove the owner. Transfer the ownership first."
+    "You cannot change or remove the owner. "
+    "To give the ownership to another member, the owner uses 'Make owner'."
 )
 OWN_MEMBERSHIP_TEXT = (
     "You cannot change or remove your own membership. Use 'Leave this organization'."
 )
+OWNER_LEAVE_TEXT = (
+    "The owner cannot leave. "
+    "Give the ownership to another member with 'Make owner' first."
+)
+OWNER_TRANSFER_TEXT = "The owner already holds the ownership."
 
 
 class OrgListCreateView(ListCreateAPIView[Org]):
@@ -60,18 +70,23 @@ class OrgListCreateView(ListCreateAPIView[Org]):
         )
 
 
-class OrgDetailView(OrgView, RetrieveUpdateAPIView[Org]):
-    """Read an org, or change it as its Owner."""
+class OrgDetailView(OrgView, RetrieveUpdateDestroyAPIView[Org]):
+    """Read an org, change it, or deactivate it, as its Owner."""
 
     serializer_class = OrgSerializer
     write_role = Role.OWNER
-    http_method_names = ("get", "patch", "head", "options")
+    http_method_names = ("get", "patch", "delete", "head", "options")
 
     def get_object(self) -> Org:
         """Return the org in the URL with the role of the user."""
         org = self.org
         org.role = self.membership.role  # type: ignore[attr-defined]
         return org
+
+    def perform_destroy(self, instance: Org) -> None:
+        """Set the org inactive. The rows stay in the database."""
+        instance.is_active = False
+        instance.save(update_fields=["is_active"])
 
 
 class MemberListView(OrgScopedView[Membership], ListAPIView[Membership]):
@@ -106,3 +121,41 @@ class MemberDetailView(
             if member.pk == self.membership.pk:
                 raise RuleError(OWN_MEMBERSHIP_TEXT)
         return member
+
+
+class LeaveView(OrgView):
+    """Remove the membership of the user in the org."""
+
+    write_role = Role.OPERATOR
+
+    @extend_schema(request=None, responses={204: None})
+    def post(self, request: Request, org_id: str) -> Response:
+        """Remove the membership of the user. The Owner cannot leave."""
+        if self.membership.role == Role.OWNER:
+            raise RuleError(OWNER_LEAVE_TEXT)
+        self.membership.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class TransferOwnershipView(OrgView):
+    """Give the ownership to another member. The old Owner becomes an Admin."""
+
+    write_role = Role.OWNER
+
+    @extend_schema(request=TransferSerializer, responses={204: None})
+    def post(self, request: Request, org_id: str) -> Response:
+        """Make the target the Owner and the old Owner an Admin."""
+        serializer = TransferSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        target = get_object_or_404(
+            Membership.objects.for_org(self.org),
+            pk=serializer.validated_data["member_id"],
+        )
+        if target.pk == self.membership.pk:
+            raise RuleError(OWNER_TRANSFER_TEXT)
+        with transaction.atomic():
+            self.membership.role = Role.ADMIN
+            self.membership.save(update_fields=["role"])
+            target.role = Role.OWNER
+            target.save(update_fields=["role"])
+        return Response(status=status.HTTP_204_NO_CONTENT)

@@ -87,7 +87,7 @@ paths:
   /api/v1/orgs/{org_id}/:
     get:
       operationId: orgs_retrieve
-      description: Read an org, or change it as its Owner.
+      description: Read an org, change it, or deactivate it, as its Owner.
       parameters:
       - in: path
         name: org_id
@@ -108,7 +108,7 @@ paths:
           description: ''
     patch:
       operationId: orgs_partial_update
-      description: Read an org, or change it as its Owner.
+      description: Read an org, change it, or deactivate it, as its Owner.
       parameters:
       - in: path
         name: org_id
@@ -138,6 +138,41 @@ paths:
               schema:
                 $ref: '#/components/schemas/Org'
           description: ''
+    delete:
+      operationId: orgs_destroy
+      description: Read an org, change it, or deactivate it, as its Owner.
+      parameters:
+      - in: path
+        name: org_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - orgs
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/orgs/{org_id}/leave/:
+    post:
+      operationId: orgs_leave_create
+      description: Remove the membership of the user. The Owner cannot leave.
+      parameters:
+      - in: path
+        name: org_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - orgs
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/orgs/{org_id}/members/:
     get:
       operationId: orgs_members_list
@@ -246,6 +281,36 @@ paths:
         required: true
       tags:
       - orgs
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/orgs/{org_id}/transfer-ownership/:
+    post:
+      operationId: orgs_transfer_ownership_create
+      description: Make the target the Owner and the old Owner an Admin.
+      parameters:
+      - in: path
+        name: org_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - orgs
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Transfer'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Transfer'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Transfer'
+        required: true
       security:
       - cookieAuth: []
       responses:
@@ -390,6 +455,15 @@ components:
         * `owner` - Owner
         * `admin` - Admin
         * `operator` - Operator
+    Transfer:
+      type: object
+      description: Membership that receives the ownership.
+      properties:
+        member_id:
+          type: string
+          format: uuid
+      required:
+      - member_id
     UnitSystemEnum:
       enum:
       - metric
