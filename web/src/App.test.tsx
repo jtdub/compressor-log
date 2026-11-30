@@ -2,17 +2,7 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import App from "./App";
-
-function jsonResponse(body: unknown, status: number): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
-}
-
-function stubFetch(implementation: (request: Request) => Promise<Response>) {
-  vi.stubGlobal("fetch", vi.fn(implementation));
-}
+import { jsonResponse, stubFetch } from "./test/http";
 
 describe("App", () => {
   afterEach(() => {
