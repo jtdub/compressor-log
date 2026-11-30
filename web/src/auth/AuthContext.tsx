@@ -59,11 +59,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    getSession().then((user) => {
-      if (active) {
-        setState(toState(user));
-      }
-    });
+    getSession()
+      .then(toState, (): AuthState => ({ status: "anonymous" }))
+      .then((next) => {
+        if (active) {
+          setState(next);
+        }
+      });
     return () => {
       active = false;
     };

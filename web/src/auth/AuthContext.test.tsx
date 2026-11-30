@@ -66,6 +66,18 @@ describe("RequireAuth", () => {
     },
   );
 
+  it("sends the visitor to the login page when the session request fails", async () => {
+    stubRoutes({
+      [ROUTES.session]: () => {
+        throw new TypeError("Failed to fetch");
+      },
+    });
+    renderProtected("/orgs/new");
+    expect(
+      await screen.findByText("at /login?next=%2Forgs%2Fnew"),
+    ).toBeTruthy();
+  });
+
   it("shows the protected content to a logged-in user", async () => {
     stubRoutes({ [ROUTES.session]: () => userSession("a@example.com") });
     renderProtected("/orgs/new");
