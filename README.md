@@ -140,6 +140,16 @@ The account API is at `/api/auth/browser/v1/`. It handles sign-up, email verific
 - If `FRONTEND_URL` starts with `https://`, the session cookie and the CSRF cookie get the `Secure` flag. A browser does not send a `Secure` cookie over plain HTTP.
 - The API does not change the email address or the password of a logged-in user. Those endpoints return 404.
 
+### Org API
+
+The org API is at `/api/v1/orgs/`. It needs a logged-in user.
+
+- `GET /api/v1/orgs/` lists the active orgs of the user. Each org shows the `role` of the user.
+- `GET /api/v1/orgs/<org_id>/` returns one org. Each role can read it.
+- `PATCH /api/v1/orgs/<org_id>/` changes the org settings. Only the Owner can use it.
+- `PUT` and `POST` return 405.
+- A user who is not a member of the org gets 404.
+
 ### Tenant data
 
 Each record of an organization holds an `org`. The API serves the record under `/api/v1/orgs/<uuid:org_id>/`. The code is in `backend/orgs/tenancy.py`. Follow these rules for each new feature that stores tenant data.
