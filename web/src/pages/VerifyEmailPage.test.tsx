@@ -1,6 +1,12 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { StrictMode } from "react";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useNavigate } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import App from "../App";
@@ -23,6 +29,31 @@ function stubVerify(answer: () => Response) {
     [ROUTES.session]: noSession,
     [ROUTES.verifyEmail]: answer,
   });
+}
+
+function Navigation({ to }: { to: string }) {
+  const navigate = useNavigate();
+  return (
+    <>
+      <button onClick={() => navigate(-1)}>Back</button>
+      <button onClick={() => navigate(to)}>Other key</button>
+    </>
+  );
+}
+
+function renderWithNavigation(entries: string[], to = "/") {
+  return render(
+    <MemoryRouter initialEntries={entries} initialIndex={entries.length - 1}>
+      <Navigation to={to} />
+      <App />
+    </MemoryRouter>,
+  );
+}
+
+function postsOf(stub: ReturnType<typeof stubVerify>) {
+  return stub.mock.calls
+    .map(([request]) => request)
+    .filter((request) => request.method === "POST");
 }
 
 describe("VerifyEmailPage", () => {
@@ -106,9 +137,52 @@ describe("VerifyEmailPage", () => {
   it("shows a status text while the request runs", async () => {
     stubVerify(() => jsonResponse({}, 200));
     renderApp(`/verify-email/${ENCODED_KEY}`);
-    expect(screen.getByRole("status").textContent).toBe("Checking your link.");
+    expect(screen.getByRole("status").textContent).toBe(
+      "The app checks your link.",
+    );
     expect(
       await screen.findByText("Your email address is verified."),
     ).toBeTruthy();
+  });
+
+  it("does not send the used key again after Log in and Back", async () => {
+    const stub = stubRoutes({
+      [ROUTES.session]: noSession,
+      [ROUTES.config]: () => jsonResponse({ saas_mode: false }, 200),
+      [ROUTES.verifyEmail]: () => jsonResponse({}, 401),
+    });
+    renderWithNavigation(["/login", `/verify-email/${ENCODED_KEY}`]);
+    fireEvent.click(await screen.findByRole("link", { name: "Log in" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    await act(async () => {});
+    expect(postsOf(stub)).toHaveLength(1);
+  });
+
+  it("ignores the late answer of an old key after the key changes", async () => {
+    let answerFirst: (response: Response) => void = () => {};
+    const first = new Promise<Response>((resolve) => {
+      answerFirst = resolve;
+    });
+    const stub = stubRoutes({
+      [ROUTES.session]: noSession,
+      [ROUTES.verifyEmail]: async (request) => {
+        const { key } = await request.json();
+        return key === "first"
+          ? first
+          : jsonResponse(
+              { errors: [{ message: "Second key is bad.", param: "key" }] },
+              400,
+            );
+      },
+    });
+    renderWithNavigation(["/verify-email/first"], "/verify-email/second");
+    fireEvent.click(screen.getByRole("button", { name: "Other key" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Second key is bad.",
+    );
+    await act(async () => answerFirst(jsonResponse({}, 200)));
+    expect(screen.queryByText("Your email address is verified.")).toBeNull();
+    expect(screen.getByRole("alert").textContent).toBe("Second key is bad.");
+    expect(postsOf(stub)).toHaveLength(2);
   });
 });

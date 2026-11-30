@@ -7,9 +7,14 @@ import { formErrorTexts } from "./FormErrors";
 
 type Outcome = "checking" | "verified" | { errors: FormErrors };
 
-/** Verify the email address with the key in the URL. Send the key one time, because a key works one time. */
+/** Verify the email address with the key in the URL. A new key starts a new check. */
 export default function VerifyEmailPage() {
   const { key = "" } = useParams();
+  return <KeyCheck key={key} verifyKey={key} />;
+}
+
+/** Send the key one time, because a key works one time. */
+function KeyCheck({ verifyKey: key }: { verifyKey: string }) {
   const [outcome, setOutcome] = useState<Outcome>("checking");
   const sentKey = useRef<string | null>(null);
 
@@ -26,7 +31,7 @@ export default function VerifyEmailPage() {
   return (
     <main>
       <h1>Verify your email address</h1>
-      {outcome === "checking" && <p role="status">Checking your link.</p>}
+      {outcome === "checking" && <p role="status">The app checks your link.</p>}
       {outcome === "verified" && <p>Your email address is verified.</p>}
       {typeof outcome === "object" &&
         formErrorTexts(outcome.errors, []).map((text) => (
@@ -40,7 +45,11 @@ export default function VerifyEmailPage() {
           to continue.
         </p>
       )}
-      {outcome !== "checking" && <Link to="/login">Log in</Link>}
+      {outcome !== "checking" && (
+        <Link to="/login" replace>
+          Log in
+        </Link>
+      )}
     </main>
   );
 }
