@@ -113,11 +113,10 @@ class InviteQuerySet(OrgScopedQuerySet["Invite"]):
         )
 
 
-class Invite(models.Model):
+class Invite(OrgScopedModel):
     """An invite that lets one email address join an organization."""
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    org = models.ForeignKey(Org, on_delete=models.CASCADE, related_name="invites")
     email = models.EmailField()
     role = models.CharField(max_length=8, choices=Role.choices)
     token_hash = models.CharField(max_length=64, unique=True)
@@ -132,7 +131,7 @@ class Invite(models.Model):
     accepted_at = models.DateTimeField(null=True, blank=True)
     revoked_at = models.DateTimeField(null=True, blank=True)
 
-    objects = InviteQuerySet.as_manager()
+    objects = InviteQuerySet.as_manager()  # type: ignore[misc]
 
     class Meta:
         constraints = [

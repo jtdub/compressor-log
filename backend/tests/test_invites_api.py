@@ -122,6 +122,7 @@ def test_hash_token_is_stable_and_the_row_holds_no_raw_token(
     assert re.fullmatch(r"[0-9a-f]{64}", hash_token("abc"))
     response, bodies = send(owner_client, url)
     token = token_of(bodies[0])
+    assert len(token) == 43
     invite = Invite.objects.get()
     assert invite.token_hash == hash_token(token)
     stored = [str(getattr(invite, field.name)) for field in Invite._meta.fields]
@@ -249,6 +250,8 @@ def test_the_list_holds_only_the_open_invites_of_this_org(
     assert response.status_code == 200
     assert [row["email"] for row in response.json()] == ["open@example.com"]
     assert response.json()[0]["invited_by_email"] is None
+    owner_client.post(url, {"email": "foreign@example.com", "role": "admin"})
+    assert Invite.objects.get(token_hash="foreign").revoked_at is None
 
 
 def test_the_31st_post_of_one_user_returns_429_and_another_user_still_passes(
