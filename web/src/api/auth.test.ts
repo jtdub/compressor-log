@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { jsonResponse, setCsrfCookie, stubFetch } from "../test/http";
-import { getSession, login, logout, signup } from "./auth";
+import { getSession, login, logout, signup, verifyEmail } from "./auth";
 
 const BASE = "/api/auth/browser/v1";
 const FAILED = { ok: false, pendingVerification: false };
@@ -166,6 +166,43 @@ describe("auth", () => {
     it("does not accept a 401 without the pending flow", async () => {
       stubFetch(async () => jsonResponse({ data: { flows: [] } }, 401));
       expect(await signup("a@example.com", "pw")).toMatchObject({ ok: false });
+    });
+  });
+
+  describe("verifyEmail", () => {
+    beforeEach(() => setCsrfCookie("t"));
+
+    it.each([200, 401])(
+      "posts the key with the CSRF header and accepts %s",
+      async (status) => {
+        const stub = stubFetch(async () => jsonResponse({}, status));
+        expect(await verifyEmail("MQ:1x")).toEqual({ ok: true });
+        const request = stub.mock.calls[0][0];
+        expect(describeCall(request)).toBe(`POST ${BASE}/auth/email/verify`);
+        expect(request.headers.get("X-CSRFToken")).toBe("t");
+        expect(await request.json()).toEqual({ key: "MQ:1x" });
+      },
+    );
+
+    it("returns the allauth text for 400", async () => {
+      stubFetch(async () =>
+        jsonResponse({ errors: [{ message: "Bad key.", param: "key" }] }, 400),
+      );
+      expect(await verifyEmail("old")).toEqual({
+        ok: false,
+        errors: { form: null, fields: { key: "Bad key." } },
+      });
+    });
+
+    it("returns the session text for an HTML 403", async () => {
+      stubFetch(async () => new Response("<h1>CSRF</h1>", { status: 403 }));
+      expect(await verifyEmail("k")).toEqual({
+        ok: false,
+        errors: {
+          form: "Your session expired. Reload the page and try again.",
+          fields: {},
+        },
+      });
     });
   });
 

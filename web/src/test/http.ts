@@ -43,6 +43,7 @@ export const ROUTES = {
   logout: `DELETE ${AUTH_PATH}/session`,
   login: `POST ${AUTH_PATH}/login`,
   signup: `POST ${AUTH_PATH}/signup`,
+  verifyEmail: `POST ${AUTH_PATH}/email/verify`,
   config: "GET /api/v1/config/",
   health: "GET /api/v1/health/",
 };
