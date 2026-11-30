@@ -1,1 +1,1 @@
-The sender of an invite can revoke it or send it again. A new email replaces the old link.
+Added revoke and send again for invites. An owner or an admin can do both, and a new email replaces the old link.
