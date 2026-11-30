@@ -187,6 +187,7 @@ CLOSED: dict[str, tuple[Any, dict[str, Any] | None]] = {
     "revoked": (Invite, {"revoked_at": timezone.now()}),
     "used": (Invite, {"accepted_at": timezone.now()}),
     "no-sender": (Invite, {"invited_by": None}),
+    "unknown-token": (Invite, {"token_hash": hash_token("other-token")}),
     "org-inactive": (Org, {"is_active": False}),
     "sender-is-an-operator": (Membership, {"role": Role.OPERATOR}),
     "sender-left": (Membership, None),
