@@ -224,11 +224,15 @@ describe("HomePage", () => {
       },
     ],
   ])("shows an alert and no empty state after %s", async (_name, orgs) => {
-    stubHome(API_OK, orgs);
+    stubHome(API_OK, orgs, () => jsonResponse({ saas_mode: true }, 200));
     renderApp("/");
     expect((await screen.findByRole("alert")).textContent).toBe(
       "The request failed. Try again.",
     );
+    await screen.findByText("API: ok");
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
     expect(screen.queryByText(/not a member/)).toBeNull();
     expect(screen.queryByRole("list")).toBeNull();
     expect(screen.queryByText(/invite/)).toBeNull();
