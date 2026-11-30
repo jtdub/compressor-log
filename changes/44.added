@@ -1,0 +1,1 @@
+Added organizations and their members to the Django admin page. A superuser makes an organization and its owner there.

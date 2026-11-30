@@ -29,6 +29,7 @@ extend-exclude = ["*/migrations/*"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "D"]
+ignore = ["D106"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
