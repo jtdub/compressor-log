@@ -204,13 +204,15 @@ class InviteResendView(OrgScopedView[Invite], GenericAPIView[Invite]):
     queryset = Invite.objects.open().select_related("org", "invited_by")
 
     def get_throttles(self) -> list[BaseThrottle]:
-        """Return the send limit."""
-        return [InviteSendThrottle()]
+        """Return the send limit for a POST and no limit for another method."""
+        if self.request.method == "POST":
+            return [InviteSendThrottle()]
+        return []
 
     @extend_schema(request=None, responses={204: None})
     def post(self, request: Request, org_id: str, pk: str) -> Response:
         """Replace the token and expiry, and send the email again."""
-        resend_invite(self.get_object())
+        resend_invite(self.get_object(), cast(User, request.user))
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

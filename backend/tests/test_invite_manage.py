@@ -192,6 +192,21 @@ def test_resend_replaces_the_token_and_sends_the_new_link_after_the_commit(
     assert invite.revoked_at is None
 
 
+def test_resend_makes_the_user_who_sends_again_the_sender(
+    org: Org,
+    make_invite: MakeInvite,
+    clients: dict[str, APIClient],
+    django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
+) -> None:
+    first = Membership.objects.get(org=org, role=Role.OWNER).user
+    sent = make_invite(invited_by=first)
+    run(django_capture_on_commit_callbacks, clients["admin"], "resend", org.id, sent.id)
+    sent.refresh_from_db()
+    assert sent.invited_by is not None
+    assert sent.invited_by.email == "admin@x.com"
+    assert "admin@x.com" in str(mail.outbox[0].body)
+
+
 @pytest.mark.parametrize("action", ACTIONS)
 @pytest.mark.parametrize("state", ["revoked", "used", "expired"])
 def test_an_invite_that_is_not_open_returns_404(

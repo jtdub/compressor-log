@@ -71,8 +71,8 @@ def send_invite_email(invite: Invite, token: str) -> None:
     send_mail(subject.strip(), message, None, [invite.email])
 
 
-def resend_invite(invite: Invite) -> None:
-    """Give an open invite a new token and expiry, and queue the email.
+def resend_invite(invite: Invite, sender: User) -> None:
+    """Give an open invite a new token, expiry, and sender, and queue the email.
 
     Raises:
         Http404: If another request closed the invite first.
@@ -85,8 +85,10 @@ def resend_invite(invite: Invite) -> None:
             .update(
                 token_hash=hash_token(token),
                 expires_at=timezone.now() + INVITE_LIFETIME,
+                invited_by=sender,
             )
         )
         if not changed:
             raise Http404
+        invite.invited_by = sender
         transaction.on_commit(lambda: send_invite_email(invite, token))
