@@ -75,6 +75,24 @@ export interface paths {
         patch: operations["orgs_partial_update"];
         trace?: never;
     };
+    "/api/v1/orgs/{org_id}/invites/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description List the open invites of an org, or send an invite, as an Admin or Owner. */
+        get: operations["orgs_invites_list"];
+        put?: never;
+        /** @description List the open invites of an org, or send an invite, as an Admin or Owner. */
+        post: operations["orgs_invites_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/{org_id}/leave/": {
         parameters: {
             query?: never;
@@ -156,6 +174,21 @@ export interface components {
         /** @description Describe the response of the health endpoint. */
         Health: {
             status: string;
+        };
+        /** @description Invite of an org. The client sets the email and the role only. */
+        Invite: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: email */
+            email: string;
+            /** @description Use admin or operator. */
+            role: string;
+            /** Format: email */
+            readonly invited_by_email: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly expires_at: string;
         };
         /** @description Member of an org. Only the role can change. */
         Member: {
@@ -384,6 +417,54 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Org"];
+                };
+            };
+        };
+    };
+    orgs_invites_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Invite"][];
+                };
+            };
+        };
+    };
+    orgs_invites_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Invite"];
+                "application/x-www-form-urlencoded": components["schemas"]["Invite"];
+                "multipart/form-data": components["schemas"]["Invite"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Invite"];
                 };
             };
         };

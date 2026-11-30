@@ -6,7 +6,7 @@ from django.contrib import admin
 from django.core.exceptions import ValidationError
 from django.forms import BaseInlineFormSet
 
-from orgs.models import Membership, Org, Role
+from orgs.models import Invite, Membership, Org, Role
 
 
 class MembershipFormSet(BaseInlineFormSet):  # type: ignore[type-arg]
@@ -54,3 +54,12 @@ class OrgAdmin(admin.ModelAdmin):  # type: ignore[type-arg]
     list_display = ("name", "is_active", "created_at")
     search_fields = ("name",)
     inlines = [MembershipInline]
+
+
+@admin.register(Invite)
+class InviteAdmin(admin.ModelAdmin):  # type: ignore[type-arg]
+    """Admin page of the invite. It never shows the token hash."""
+
+    list_display = ("email", "org", "role", "expires_at", "accepted_at", "revoked_at")
+    search_fields = ("email",)
+    exclude = ("token_hash",)

@@ -6,9 +6,11 @@ from zoneinfo import available_timezones
 
 from rest_framework import serializers
 
-from orgs.models import Membership, Org, Role
+from orgs.models import Invite, Membership, Org, Role
 
 CURRENCY_PATTERN = re.compile(r"[A-Za-z]{3}")
+
+INVITE_ROLES = (Role.ADMIN.value, Role.OPERATOR.value)
 
 
 class OrgSerializer(serializers.ModelSerializer[Org]):
@@ -81,3 +83,40 @@ class TransferSerializer(serializers.Serializer[dict[str, uuid.UUID]]):
     """Membership that receives the ownership."""
 
     member_id = serializers.UUIDField()
+
+
+class InviteSerializer(serializers.ModelSerializer[Invite]):
+    """Invite of an org. The client sets the email and the role only."""
+
+    role = serializers.CharField(max_length=8, help_text="Use admin or operator.")
+    invited_by_email = serializers.EmailField(
+        source="invited_by.email", read_only=True, allow_null=True
+    )
+
+    class Meta:
+        model = Invite
+        fields = (
+            "id",
+            "email",
+            "role",
+            "invited_by_email",
+            "created_at",
+            "expires_at",
+        )
+        read_only_fields = ("id", "created_at", "expires_at")
+
+    def validate_role(self, value: str) -> str:
+        """Accept the role admin or operator only."""
+        if value not in INVITE_ROLES:
+            raise serializers.ValidationError("Use admin or operator.")
+        return value
+
+    def validate_email(self, value: str) -> str:
+        """Return the address in lower case. Reject the address of a member."""
+        email = value.strip().lower()
+        org = self.context["view"].org
+        if Membership.objects.for_org(org).filter(user__email__iexact=email).exists():
+            raise serializers.ValidationError(
+                "This address belongs to a member of the organization."
+            )
+        return email
