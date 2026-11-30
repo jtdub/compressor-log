@@ -18,7 +18,11 @@ AddMember = Callable[[Org, User, Role], Membership]
 ClientFor = Callable[[User], APIClient]
 MemberOf = Callable[[Org, Role, str], Membership]
 
-OWNER_TEXT = "You cannot change or remove the owner. Transfer the ownership first."
+OWNER_TEXT = (
+    "You cannot change or remove the owner. "
+    "To give the ownership to another member, the owner uses 'Make owner'."
+)
+ROLE_TEXT = "You cannot set the role to owner here. Use 'Make owner'."
 OWN_TEXT = (
     "You cannot change or remove your own membership. Use 'Leave this organization'."
 )
@@ -253,7 +257,7 @@ def test_a_role_change_to_owner_returns_400_on_the_field_role(
     client = client_for(actor_of(actor_role, org, member_of))
     response = change(client, org, target, "owner")
     assert response.status_code == 400
-    assert list(response.json()) == ["role"]
+    assert response.json() == {"role": [ROLE_TEXT]}
     target.refresh_from_db()
     assert target.role == Role.OPERATOR
     assert Membership.objects.filter(org=org, role=Role.OWNER).count() == 1

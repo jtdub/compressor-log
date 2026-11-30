@@ -63,15 +63,33 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Read an org, or change it as its Owner. */
+        /** @description Read an org, change it, or deactivate it, as its Owner. */
         get: operations["orgs_retrieve"];
         put?: never;
         post?: never;
+        /** @description Read an org, change it, or deactivate it, as its Owner. */
+        delete: operations["orgs_destroy"];
+        options?: never;
+        head?: never;
+        /** @description Read an org, change it, or deactivate it, as its Owner. */
+        patch: operations["orgs_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/orgs/{org_id}/leave/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Remove the membership of the user. The Owner cannot leave. */
+        post: operations["orgs_leave_create"];
         delete?: never;
         options?: never;
         head?: never;
-        /** @description Read an org, or change it as its Owner. */
-        patch: operations["orgs_partial_update"];
+        patch?: never;
         trace?: never;
     };
     "/api/v1/orgs/{org_id}/members/": {
@@ -108,6 +126,23 @@ export interface paths {
         head?: never;
         /** @description Read a member, change the role of a member, or remove a member. */
         patch: operations["orgs_members_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/orgs/{org_id}/transfer-ownership/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Make the target the Owner and the old Owner an Admin. */
+        post: operations["orgs_transfer_ownership_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
 }
@@ -175,6 +210,11 @@ export interface components {
          * @enum {string}
          */
         RoleEnum: "owner" | "admin" | "operator";
+        /** @description Membership that receives the ownership. */
+        Transfer: {
+            /** Format: uuid */
+            member_id: string;
+        };
         /**
          * @description * `metric` - Metric
          *     * `imperial` - Imperial
@@ -301,6 +341,26 @@ export interface operations {
             };
         };
     };
+    orgs_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     orgs_partial_update: {
         parameters: {
             query?: never;
@@ -325,6 +385,26 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Org"];
                 };
+            };
+        };
+    };
+    orgs_leave_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -417,6 +497,32 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Member"];
                 };
+            };
+        };
+    };
+    orgs_transfer_ownership_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Transfer"];
+                "application/x-www-form-urlencoded": components["schemas"]["Transfer"];
+                "multipart/form-data": components["schemas"]["Transfer"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

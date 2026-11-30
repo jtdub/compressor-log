@@ -1,6 +1,7 @@
 """Serializers of the orgs app."""
 
 import re
+import uuid
 from zoneinfo import available_timezones
 
 from rest_framework import serializers
@@ -68,9 +69,15 @@ class MemberSerializer(serializers.ModelSerializer[Membership]):
         read_only_fields = ("id", "created_at")
 
     def validate_role(self, value: str) -> str:
-        """Reject the role owner. The ownership moves by a transfer only."""
+        """Reject the role owner. The ownership moves by 'Make owner' only."""
         if value == Role.OWNER:
             raise serializers.ValidationError(
-                "Use a transfer of the ownership to make an owner."
+                "You cannot set the role to owner here. Use 'Make owner'."
             )
         return value
+
+
+class TransferSerializer(serializers.Serializer[dict[str, uuid.UUID]]):
+    """Membership that receives the ownership."""
+
+    member_id = serializers.UUIDField()
