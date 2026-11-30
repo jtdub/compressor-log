@@ -168,6 +168,7 @@ describe("HomePage", () => {
       "You are not a member of an organization.",
     );
     expect(screen.queryByText(/invite/)).toBeNull();
+    expect(screen.queryByRole("list")).toBeNull();
   });
 
   it("shows that an invite is necessary when the user has no org in self-hosted mode", async () => {
@@ -181,6 +182,7 @@ describe("HomePage", () => {
     expect(
       screen.queryByRole("link", { name: "Create an organization" }),
     ).toBeNull();
+    expect(screen.queryByRole("list")).toBeNull();
   });
 
   it.each([
@@ -199,5 +201,26 @@ describe("HomePage", () => {
     );
     expect(screen.queryByText(/not a member/)).toBeNull();
     expect(screen.queryByRole("list")).toBeNull();
+    expect(screen.queryByText(/invite/)).toBeNull();
+    expect(
+      screen.queryByRole("link", { name: "Create an organization" }),
+    ).toBeNull();
+  });
+
+  it("shows a loading text until the orgs answer", async () => {
+    let answer: (response: Response) => void = () => undefined;
+    stubHome(
+      API_OK,
+      () => new Promise<Response>((resolve) => (answer = resolve)),
+    );
+    renderApp("/");
+    await screen.findByText("API: ok");
+    expect(screen.getByRole("status").textContent).toBe(
+      "Loading your organizations.",
+    );
+    answer(jsonResponse([], 200));
+    expect(
+      await screen.findByText("You are not a member of an organization."),
+    ).toBeTruthy();
   });
 });
