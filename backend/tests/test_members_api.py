@@ -3,10 +3,12 @@ from typing import Any
 
 import pytest
 from django.urls import reverse
+from pytest import MonkeyPatch
 from rest_framework.test import APIClient
 
 from accounts.models import User
 from orgs.models import Membership, Org, Role
+from orgs.views import MemberDetailView
 
 pytestmark = pytest.mark.django_db
 
@@ -333,3 +335,30 @@ def test_a_get_of_the_owner_or_of_the_own_membership_returns_200(
         response = call("get", client, org, member)
         assert response.status_code == 200
         assert response.json()["id"] == str(member.pk)
+
+
+@pytest.mark.parametrize("method", ["patch", "delete"])
+def test_a_target_who_becomes_the_owner_before_the_write_stays_the_only_owner(
+    method: str,
+    org: Org,
+    target: Membership,
+    member_of: MemberOf,
+    client_for: ClientFor,
+    monkeypatch: MonkeyPatch,
+) -> None:
+    admin = client_for(member_of(org, Role.ADMIN, "admin").user)
+    load = MemberDetailView.get_object
+
+    def load_then_transfer(view: MemberDetailView) -> Membership:
+        member = load(view)
+        Membership.objects.filter(org=org, role=Role.OWNER).update(role=Role.ADMIN)
+        Membership.objects.filter(pk=member.pk).update(role=Role.OWNER)
+        return member
+
+    monkeypatch.setattr(MemberDetailView, "get_object", load_then_transfer)
+    response = call(method, admin, org, target)
+    assert response.status_code == 400
+    assert response.json() == {"detail": OWNER_TEXT}
+    target.refresh_from_db()
+    assert target.role == Role.OWNER
+    assert Membership.objects.filter(org=org, role=Role.OWNER).count() == 1
