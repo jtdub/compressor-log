@@ -1,4 +1,4 @@
-import { CSRF_HEADER_NAME, ensureCsrfToken } from "./client";
+import { withCsrfToken } from "./client";
 import { toFormErrors, type FormErrors } from "./errors";
 
 const BASE_PATH = "/api/auth/browser/v1";
@@ -8,56 +8,44 @@ export type AuthResult =
   | { ok: true }
   | { ok: false; pendingVerification: boolean; errors: FormErrors };
 
-type ApiAnswer = { status: number; body: unknown };
+type SessionBody = {
+  data?: {
+    user?: { email?: unknown };
+    flows?: { id?: string; is_pending?: boolean }[];
+  };
+};
+
+type ApiAnswer = { status: number; body: SessionBody };
 
 async function request(
   method: string,
   path: string,
   payload?: unknown,
 ): Promise<ApiAnswer> {
-  const headers = new Headers();
-  if (method !== "GET") {
-    const token = await ensureCsrfToken();
-    if (token !== null) {
-      headers.set(CSRF_HEADER_NAME, token);
-    }
-  }
-  if (payload !== undefined) {
-    headers.set("Content-Type", "application/json");
-  }
   const response = await globalThis.fetch(
-    new Request(`${window.location.origin}${BASE_PATH}${path}`, {
-      method,
-      headers,
-      credentials: "same-origin",
-      body: payload === undefined ? undefined : JSON.stringify(payload),
-    }),
+    await withCsrfToken(
+      new Request(`${window.location.origin}${BASE_PATH}${path}`, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify(payload),
+      }),
+    ),
   );
-  const body: unknown = await response.json().catch(() => undefined);
+  const body: SessionBody = (await response.json().catch(() => null)) ?? {};
   return { status: response.status, body };
 }
 
-function readEmail(body: unknown): string | null {
-  const user = (body as { data?: { user?: { email?: unknown } } } | null)?.data
-    ?.user;
-  return typeof user?.email === "string" ? user.email : null;
-}
-
-function hasPendingVerification(body: unknown): boolean {
-  const flows = (body as { data?: { flows?: unknown } } | null)?.data?.flows;
-  return (
-    Array.isArray(flows) &&
-    flows.some(
-      (flow) => flow?.id === "verify_email" && flow?.is_pending === true,
-    )
-  );
+function hasPendingVerification(body: SessionBody): boolean {
+  const flows = body.data?.flows ?? [];
+  return flows.some((flow) => flow.id === "verify_email" && flow.is_pending);
 }
 
 /** Return the logged-in user, or null when nobody is logged in. */
 export async function getSession(): Promise<{ email: string } | null> {
   const { status, body } = await request("GET", "/auth/session");
-  const email = status === 200 ? readEmail(body) : null;
-  return email === null ? null : { email };
+  const email = status === 200 ? body.data?.user?.email : null;
+  return typeof email === "string" ? { email } : null;
 }
 
 /** Log in with an email address and a password. */

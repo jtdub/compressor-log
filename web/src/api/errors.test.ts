@@ -2,67 +2,53 @@ import { describe, expect, it } from "vitest";
 
 import { toFormErrors } from "./errors";
 
-const FALLBACK = "The request failed. Try again.";
+const FALLBACK = { form: "The request failed. Try again.", fields: {} };
 
 describe("toFormErrors", () => {
-  it("maps a detail text to the form text", () => {
-    expect(toFormErrors({ detail: "You cannot do this." })).toEqual({
-      form: "You cannot do this.",
-      fields: {},
-    });
-  });
-
-  it("maps each field list to the first text of the field", () => {
-    expect(
-      toFormErrors({
-        email: ["Enter a valid email.", "Second."],
-        role: ["No."],
-      }),
-    ).toEqual({
-      form: null,
-      fields: { email: "Enter a valid email.", role: "No." },
-    });
-  });
-
-  it("maps non_field_errors to the form text", () => {
-    expect(
-      toFormErrors({ non_field_errors: ["Bad pair.", "Second."] }),
-    ).toEqual({
-      form: "Bad pair.",
-      fields: {},
-    });
-  });
-
-  it("maps the allauth errors with a param to the field", () => {
-    const body = {
-      status: 400,
-      errors: [
-        { message: "Enter a valid email.", code: "invalid", param: "email" },
-        { message: "Too short.", code: "too_short", param: "password" },
-      ],
-    };
-    expect(toFormErrors(body)).toEqual({
-      form: null,
-      fields: { email: "Enter a valid email.", password: "Too short." },
-    });
-  });
-
-  it("maps an allauth error without a param to the form text", () => {
-    const body = {
-      status: 400,
-      errors: [{ message: "Wrong login.", code: "x" }],
-    };
-    expect(toFormErrors(body)).toEqual({ form: "Wrong login.", fields: {} });
-  });
-
-  it("keeps the first text when a field has two allauth errors", () => {
-    const body = {
-      errors: [
-        { message: "First.", param: "email" },
-        { message: "Second.", param: "email" },
-      ],
-    };
-    expect(toFormErrors(body).fields).toEqual({ email: "First." });
+  it.each([
+    ["a detail text to the form text", { detail: "No." }, "No.", {}],
+    [
+      "each field list to the first text of the field",
+      { email: ["Bad.", "Second."], role: ["No."] },
+      null,
+      { email: "Bad.", role: "No." },
+    ],
+    [
+      "non_field_errors to the form text",
+      { non_field_errors: ["Bad pair.", "Second."] },
+      "Bad pair.",
+      {},
+    ],
+    [
+      "the allauth errors with a param to the fields",
+      {
+        errors: [
+          { message: "Bad.", code: "invalid", param: "email" },
+          { message: "Short.", code: "too_short", param: "password" },
+        ],
+      },
+      null,
+      { email: "Bad.", password: "Short." },
+    ],
+    [
+      "an allauth error without a param to the form text",
+      { errors: [{ message: "Wrong login.", code: "x" }] },
+      "Wrong login.",
+      {},
+    ],
+    [
+      "the first text when a field has two allauth errors",
+      {
+        errors: [
+          { message: "First.", param: "email" },
+          { message: "Second.", param: "email" },
+        ],
+      },
+      null,
+      { email: "First." },
+    ],
+  ])("maps %s", (_name, body, form, fields) => {
+    expect(toFormErrors(body)).toEqual({ form, fields });
   });
 
   it.each([
@@ -77,6 +63,6 @@ describe("toFormErrors", () => {
     ["an errors value that is not a list", { errors: "x" }],
     ["errors entries that are not objects", { errors: [null, 3, {}] }],
   ])("gives the fallback text for %s", (_name, body) => {
-    expect(toFormErrors(body)).toEqual({ form: FALLBACK, fields: {} });
+    expect(toFormErrors(body)).toEqual(FALLBACK);
   });
 });

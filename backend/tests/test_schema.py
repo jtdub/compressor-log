@@ -24,9 +24,9 @@ def test_schema_gives_the_invite_role_its_own_enum_and_splits_requests(
     schemas = client.get("/api/schema/?format=json").json()["components"]["schemas"]
     assert schemas["InviteRoleEnum"]["enum"] == ["admin", "operator"]
     assert schemas["RoleEnum"]["enum"] == ["owner", "admin", "operator"]
-    invite_request = schemas["InviteRequest"]
-    assert invite_request["properties"]["role"] == {
+    invite = schemas["InviteRequest"]
+    assert invite["properties"]["role"] == {
         "$ref": "#/components/schemas/InviteRoleEnum"
     }
-    assert "role" in invite_request["required"]
-    assert "id" not in invite_request["properties"]
+    assert "role" in invite["required"]
+    assert "id" not in invite["properties"]

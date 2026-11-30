@@ -16,3 +16,8 @@ export function stubFetch(
   vi.stubGlobal("fetch", stub);
   return stub;
 }
+
+/** Set the csrftoken cookie, or delete it when the value is null. */
+export function setCsrfCookie(value: string | null) {
+  document.cookie = `csrftoken=${value ?? "; max-age=0"}; path=/`;
+}

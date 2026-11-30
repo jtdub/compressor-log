@@ -6,24 +6,30 @@ export type FormErrors = {
 
 const FALLBACK_TEXT = "The request failed. Try again.";
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+type Body = Record<string, unknown>;
+
+function isBody(value: unknown): value is Body {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function firstText(value: unknown): string | null {
-  if (!Array.isArray(value)) {
-    return null;
-  }
-  const text = value.find((item): item is string => typeof item === "string");
-  return text ?? null;
+function firstText(list: unknown): string | undefined {
+  return Array.isArray(list)
+    ? list.find((item): item is string => typeof item === "string")
+    : undefined;
 }
 
-function addAllauthErrors(errors: unknown, result: FormErrors) {
-  if (!Array.isArray(errors)) {
-    return;
+/** Map an error body of the API or of allauth to form texts. Never throws. */
+export function toFormErrors(body: unknown): FormErrors {
+  const result: FormErrors = { form: null, fields: {} };
+  const record: Body = isBody(body) ? body : {};
+  if (typeof record.detail === "string") {
+    result.form = record.detail;
   }
-  for (const error of errors) {
-    if (!isRecord(error) || typeof error.message !== "string") {
+  const allauthErrors: unknown[] = Array.isArray(record.errors)
+    ? record.errors
+    : [];
+  for (const error of allauthErrors.filter(isBody)) {
+    if (typeof error.message !== "string") {
       continue;
     }
     if (typeof error.param === "string") {
@@ -32,30 +38,14 @@ function addAllauthErrors(errors: unknown, result: FormErrors) {
       result.form ??= error.message;
     }
   }
-}
-
-/** Map an error body of the API or of allauth to form texts. Never throws. */
-export function toFormErrors(body: unknown): FormErrors {
-  const result: FormErrors = { form: null, fields: {} };
-  if (isRecord(body)) {
-    if (typeof body.detail === "string") {
-      result.form = body.detail;
-    }
-    addAllauthErrors(body.errors, result);
-    for (const [key, value] of Object.entries(body)) {
-      const text = firstText(value);
-      if (text === null) {
-        continue;
-      }
-      if (key === "non_field_errors") {
-        result.form ??= text;
-      } else {
-        result.fields[key] ??= text;
-      }
+  for (const [key, value] of Object.entries(record)) {
+    const text = firstText(value);
+    if (key === "non_field_errors") {
+      result.form ??= text ?? null;
+    } else if (text !== undefined) {
+      result.fields[key] ??= text;
     }
   }
-  if (result.form === null && Object.keys(result.fields).length === 0) {
-    result.form = FALLBACK_TEXT;
-  }
-  return result;
+  const isEmpty = result.form === null && !Object.keys(result.fields).length;
+  return isEmpty ? { form: FALLBACK_TEXT, fields: {} } : result;
 }

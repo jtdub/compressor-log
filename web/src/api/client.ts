@@ -3,7 +3,7 @@ import createClient, { type Middleware } from "openapi-fetch";
 import type { paths } from "./schema";
 
 const CSRF_COOKIE_NAME = "csrftoken";
-export const CSRF_HEADER_NAME = "X-CSRFToken";
+const CSRF_HEADER_NAME = "X-CSRFToken";
 const CONFIG_PATH = "/api/auth/browser/v1/config";
 const SAFE_METHODS = new Set(["GET", "HEAD"]);
 
@@ -35,18 +35,20 @@ export async function ensureCsrfToken(): Promise<string | null> {
   return readCsrfCookie();
 }
 
-/** Add the X-CSRFToken header to each request that is not a GET or a HEAD. */
+/** Add the X-CSRFToken header to a request that is not a GET or a HEAD. */
+export async function withCsrfToken(request: Request): Promise<Request> {
+  const token = SAFE_METHODS.has(request.method)
+    ? null
+    : await ensureCsrfToken();
+  if (token !== null) {
+    request.headers.set(CSRF_HEADER_NAME, token);
+  }
+  return request;
+}
+
+/** Add the X-CSRFToken header to each request of the api client. */
 export const csrfMiddleware: Middleware = {
-  async onRequest({ request }) {
-    if (SAFE_METHODS.has(request.method)) {
-      return undefined;
-    }
-    const token = await ensureCsrfToken();
-    if (token !== null) {
-      request.headers.set(CSRF_HEADER_NAME, token);
-    }
-    return request;
-  },
+  onRequest: ({ request }) => withCsrfToken(request),
 };
 
 api.use(csrfMiddleware);
