@@ -1,17 +1,47 @@
-import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { jsonResponse, ROUTES, setCsrfCookie, stubRoutes } from "../test/http";
+import { AuthProvider } from "../auth/AuthContext";
+import {
+  jsonResponse,
+  noSession,
+  ROUTES,
+  setCsrfCookie,
+  stubRoutes,
+  userSession,
+} from "../test/http";
 import { renderApp } from "../test/render";
+import LoginPage from "./LoginPage";
 
 const PENDING_FLOWS = [{ id: "verify_email", is_pending: true }];
 const CSRF_TEXT = "Your session expired. Reload the page and try again.";
 
-function stubLogin(answer: () => Response) {
+function stubLogin(answer: () => Response, loggedIn = false) {
   return stubRoutes({
-    [ROUTES.login]: answer,
+    [ROUTES.session]: () =>
+      loggedIn ? userSession("owner@example.com") : noSession(),
+    [ROUTES.login]: () => {
+      const response = answer();
+      loggedIn = response.ok;
+      return response;
+    },
     [ROUTES.health]: () => jsonResponse({ status: "ok" }, 200),
   });
+}
+
+function renderLogin(path: string) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <AuthProvider>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/orgs/new" element={<p>Org page</p>} />
+          <Route path="/" element={<p>Home page</p>} />
+        </Routes>
+      </AuthProvider>
+    </MemoryRouter>,
+  );
 }
 
 async function submit(email: string, password: string) {
@@ -42,6 +72,28 @@ describe("LoginPage", () => {
     expect(await screen.findAllByRole("heading")).toHaveLength(1);
     expect(screen.getByLabelText("Email address")).toBeTruthy();
     expect(screen.getByLabelText("Password")).toBeTruthy();
+  });
+
+  it.each([
+    ["/login?next=/orgs/new", "Org page"],
+    ["/login", "Home page"],
+    ["/login?next=//evil.example", "Home page"],
+    ["/login?next=https://evil.example", "Home page"],
+    ["/login?next=/%5Cevil", "Home page"],
+  ])("after a good login at %s shows %s", async (path, text) => {
+    stubLogin(() => jsonResponse({}, 200));
+    renderLogin(path);
+    await submit("owner@example.com", "Dive-shop-2026");
+    expect(await screen.findByText(text)).toBeTruthy();
+  });
+
+  it.each([
+    ["/login?next=/orgs/new", "Org page"],
+    ["/login?next=//evil.example", "Home page"],
+  ])("sends a logged-in visitor of %s to %s", async (path, text) => {
+    stubLogin(() => jsonResponse({}, 200), true);
+    renderLogin(path);
+    expect(await screen.findByText(text)).toBeTruthy();
   });
 
   it("goes to the home page after a good login", async () => {

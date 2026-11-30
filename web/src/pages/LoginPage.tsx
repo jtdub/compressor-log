@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from "react";
-import { useNavigate } from "react-router";
+import { Navigate, useSearchParams } from "react-router";
 
 import { login } from "../api/auth";
 import { FALLBACK_TEXT, type FormErrors } from "../api/errors";
+import { safeNext, useAuth } from "../auth/AuthContext";
 
 const PENDING_TEXT = "Verify your email address first. We sent you a new link.";
 const SHOWN_FIELDS = ["email", "password"];
@@ -29,11 +30,16 @@ function formTexts({ pendingVerification, errors }: Failure): string[] {
   );
 }
 
-/** Show the login form. After a good login, go to the home page. */
+/** Show the login form. After a good login, go to the page in "next" or to the home page. */
 export default function LoginPage() {
-  const navigate = useNavigate();
+  const { state, refresh } = useAuth();
+  const [searchParams] = useSearchParams();
   const [failure, setFailure] = useState<Failure | null>(null);
   const [busy, setBusy] = useState(false);
+
+  if (state.status === "user") {
+    return <Navigate to={safeNext(searchParams.get("next"))} replace />;
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -45,7 +51,7 @@ export default function LoginPage() {
         String(data.get("password")),
       );
       if (result.ok) {
-        navigate("/", { replace: true });
+        await refresh();
       } else {
         setFailure(result);
       }

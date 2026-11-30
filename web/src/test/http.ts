@@ -39,6 +39,17 @@ export function stubRoutes(routes: Record<string, Handler>) {
 const AUTH_PATH = "/api/auth/browser/v1/auth";
 
 export const ROUTES = {
+  session: `GET ${AUTH_PATH}/session`,
   login: `POST ${AUTH_PATH}/login`,
   health: "GET /api/v1/health/",
 };
+
+/** Answer of the session endpoint for a logged-in user. */
+export function userSession(email: string): Response {
+  return jsonResponse({ data: { user: { email } } }, 200);
+}
+
+/** Answer of the session endpoint when nobody is logged in. */
+export function noSession(): Response {
+  return jsonResponse({ data: { flows: [{ id: "login" }] } }, 401);
+}
