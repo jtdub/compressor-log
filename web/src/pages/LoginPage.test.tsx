@@ -111,4 +111,54 @@ describe("LoginPage", () => {
     await submit("owner@example.com", "wrong");
     expect((await screen.findByRole("alert")).textContent).toBe(CSRF_TEXT);
   });
+
+  it("shows the request failed text and allows a new try after a network failure", async () => {
+    stubLogin(() => {
+      throw new TypeError("Failed to fetch");
+    });
+    renderApp("/login");
+    await submit("owner@example.com", "wrong");
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "The request failed. Try again.",
+    );
+    const button = screen.getByRole("button", { name: "Log in" });
+    expect((button as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("shows only the newest error and goes to the home page after a second try", async () => {
+    const answers = [
+      () => jsonResponse({ errors: [{ message: "First text." }] }, 400),
+      () => jsonResponse({ errors: [{ message: "Second text." }] }, 400),
+      () => jsonResponse({}, 200),
+    ];
+    stubLogin(() => answers.shift()!());
+    renderApp("/login");
+    await submit("owner@example.com", "wrong");
+    expect((await screen.findByRole("alert")).textContent).toBe("First text.");
+    fireEvent.click(screen.getByRole("button", { name: "Log in" }));
+    await screen.findByText("Second text.");
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Log in" }));
+    expect(
+      await screen.findByRole("heading", { name: "compressor-log" }),
+    ).toBeTruthy();
+  });
+
+  it.each([
+    ["password", "Password"],
+    ["email", "Email address"],
+  ])("shows the error for %s next to its field", async (param, label) => {
+    stubLogin(() =>
+      jsonResponse({ errors: [{ message: "Field text.", param }] }, 400),
+    );
+    renderApp("/login");
+    await submit("owner@example.com", "wrong");
+    const alert = await screen.findByRole("alert");
+    const describedBy = screen
+      .getByLabelText(label)
+      .getAttribute("aria-describedby");
+    expect(describedBy).toBe(alert.id);
+    expect(alert.textContent).toBe("Field text.");
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+  });
 });

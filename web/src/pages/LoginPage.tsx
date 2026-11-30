@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 
 import { login } from "../api/auth";
-import type { FormErrors } from "../api/errors";
+import { FALLBACK_TEXT, type FormErrors } from "../api/errors";
 
 const PENDING_TEXT = "Verify your email address first. We sent you a new link.";
 const SHOWN_FIELDS = ["email", "password"];
@@ -39,15 +39,23 @@ export default function LoginPage() {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     setBusy(true);
-    const result = await login(
-      String(data.get("email")),
-      String(data.get("password")),
-    );
-    setBusy(false);
-    if (result.ok) {
-      navigate("/", { replace: true });
-    } else {
-      setFailure(result);
+    try {
+      const result = await login(
+        String(data.get("email")),
+        String(data.get("password")),
+      );
+      if (result.ok) {
+        navigate("/", { replace: true });
+      } else {
+        setFailure(result);
+      }
+    } catch {
+      setFailure({
+        pendingVerification: false,
+        errors: { form: FALLBACK_TEXT, fields: {} },
+      });
+    } finally {
+      setBusy(false);
     }
   }
 
