@@ -38,6 +38,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/invites/lookup/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Return the invite details, or 404 with one text for every closed invite. */
+        post: operations["invites_lookup_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/": {
         parameters: {
             query?: never;
@@ -224,6 +241,18 @@ export interface components {
             /** Format: date-time */
             readonly expires_at: string;
         };
+        /** @description Token of an invite link. */
+        InviteLookup: {
+            token: string;
+        };
+        /** @description What a person sees about an open invite before the person accepts it. */
+        InviteLookupResult: {
+            readonly org_name: string;
+            /** Format: email */
+            readonly email: string;
+            readonly role: string;
+            readonly account_exists: boolean;
+        };
         /** @description Member of an org. Only the role can change. */
         Member: {
             /** Format: uuid */
@@ -339,6 +368,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    invites_lookup_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteLookup"];
+                "application/x-www-form-urlencoded": components["schemas"]["InviteLookup"];
+                "multipart/form-data": components["schemas"]["InviteLookup"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteLookupResult"];
                 };
             };
         };
