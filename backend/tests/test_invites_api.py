@@ -197,6 +197,9 @@ def test_the_role_owner_and_a_current_member_return_400(
     member = owner_client.post(url, {"email": "Staff@Example.com", "role": "admin"})
     assert (owner.status_code, member.status_code) == (400, 400)
     assert "role" in owner.json()
+    unknown = owner_client.post(url, {"email": "b@example.com", "role": "root"})
+    assert unknown.status_code == 400
+    assert "role" in unknown.json()
     assert "email" in member.json()
     assert not Invite.objects.exists()
     other = {"email": "elsewhere@example.com", "role": "admin"}

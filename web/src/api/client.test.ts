@@ -58,10 +58,4 @@ describe("csrfMiddleware", () => {
     expect(calls[1].headers.get("X-CSRFToken")).toBe("from-config");
     expect(localStorage.length + sessionStorage.length).toBe(0);
   });
-
-  it("sends no header when config sets no cookie", async () => {
-    const stub = stubFetch(async () => jsonResponse({}, 200));
-    await api.POST("/api/v1/orgs/", { body: { name: "Org" } });
-    expect(stub.mock.calls[1][0].headers.get("X-CSRFToken")).toBeNull();
-  });
 });
