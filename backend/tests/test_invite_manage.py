@@ -17,7 +17,7 @@ from accounts.models import User
 from orgs.admin import InviteAdmin
 from orgs.invites import hash_token
 from orgs.models import Invite, Membership, Org, Role
-from orgs.views import InviteResendView
+from orgs.views import InviteDetailView, InviteResendView
 
 pytestmark = pytest.mark.django_db
 
@@ -216,15 +216,20 @@ def test_an_invite_that_is_not_open_returns_404(
     assert mail.outbox == []
 
 
-def test_a_resend_of_an_invite_that_a_race_revoked_returns_404(
-    org: Org, invite: Invite, clients: dict[str, APIClient]
+@pytest.mark.parametrize(
+    ("action", "view"), [("revoke", InviteDetailView), ("resend", InviteResendView)]
+)
+def test_an_action_on_an_invite_that_a_race_revoked_returns_404(
+    action: str, view: type, org: Org, invite: Invite, clients: dict[str, APIClient]
 ) -> None:
     stale = Invite.objects.get(pk=invite.pk)
-    Invite.objects.filter(pk=invite.pk).update(revoked_at=timezone.now())
-    with patch.object(InviteResendView, "get_object", return_value=stale):
-        response = call(clients["owner"], "resend", org.id, invite.id)
+    revoked_at = timezone.now()
+    Invite.objects.filter(pk=invite.pk).update(revoked_at=revoked_at)
+    with patch.object(view, "get_object", return_value=stale):
+        response = call(clients["owner"], action, org.id, invite.id)
+    row = Invite.objects.get()
     assert response.status_code == 404
-    assert Invite.objects.get().token_hash == hash_token(OLD_TOKEN)
+    assert (row.token_hash, row.revoked_at) == (hash_token(OLD_TOKEN), revoked_at)
     assert mail.outbox == []
 
 
