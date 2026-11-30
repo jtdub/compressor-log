@@ -81,6 +81,20 @@ describe("LoginPage", () => {
     expect(screen.getByLabelText("Password")).toBeTruthy();
   });
 
+  it.each([true, false])(
+    "links to the forgot-password page when saas_mode is %s",
+    async (saasMode) => {
+      stubLogin(() => jsonResponse({}, 200), false, saasMode);
+      renderApp("/login");
+      await screen.findByLabelText("Email address");
+      expect(
+        screen
+          .getByRole("link", { name: "Forgot password" })
+          .getAttribute("href"),
+      ).toBe("/forgot-password");
+    },
+  );
+
   it.each([
     [true, "shows"],
     [false, "hides"],

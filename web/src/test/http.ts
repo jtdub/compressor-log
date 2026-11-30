@@ -44,6 +44,7 @@ export const ROUTES = {
   login: `POST ${AUTH_PATH}/login`,
   signup: `POST ${AUTH_PATH}/signup`,
   verifyEmail: `POST ${AUTH_PATH}/email/verify`,
+  passwordRequest: `POST ${AUTH_PATH}/password/request`,
   config: "GET /api/v1/config/",
   health: "GET /api/v1/health/",
 };
