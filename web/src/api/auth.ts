@@ -2,6 +2,7 @@ import { withCsrfToken } from "./client";
 import { toFormErrors, type FormErrors } from "./errors";
 
 const BASE_PATH = "/api/auth/browser/v1";
+const CSRF_FAILED_TEXT = "Your session expired. Reload the page and try again.";
 
 /** Result of a login: success, or the error texts to show. */
 export type AuthResult =
@@ -63,7 +64,10 @@ export async function login(
   return {
     ok: false,
     pendingVerification: status === 401 && hasPendingVerification(body),
-    errors: toFormErrors(body),
+    errors:
+      status === 403
+        ? { form: CSRF_FAILED_TEXT, fields: {} }
+        : toFormErrors(body),
   };
 }
 

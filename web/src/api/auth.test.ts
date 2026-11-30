@@ -103,17 +103,29 @@ describe("auth", () => {
       });
     });
 
-    it("gives the fallback text for a 403 that is not JSON", async () => {
-      setCsrfCookie("t");
-      stubFetch(
-        async () =>
-          new Response("<h1>CSRF verification failed.</h1>", { status: 403 }),
-      );
-      expect(await login("a@example.com", "pw")).toEqual({
-        ...FAILED,
-        errors: { form: "The request failed. Try again.", fields: {} },
-      });
-    });
+    it.each([
+      [
+        "JSON",
+        jsonResponse({ detail: "CSRF Failed: CSRF token missing." }, 403),
+      ],
+      [
+        "HTML",
+        new Response("<h1>CSRF verification failed.</h1>", { status: 403 }),
+      ],
+    ])(
+      "gives the session expired text for a 403 with %s",
+      async (_name, answer) => {
+        setCsrfCookie("t");
+        stubFetch(async () => answer);
+        expect(await login("a@example.com", "pw")).toEqual({
+          ...FAILED,
+          errors: {
+            form: "Your session expired. Reload the page and try again.",
+            fields: {},
+          },
+        });
+      },
+    );
   });
 
   describe("logout", () => {

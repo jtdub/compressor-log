@@ -21,3 +21,24 @@ export function stubFetch(
 export function setCsrfCookie(value: string | null) {
   document.cookie = `csrftoken=${value ?? "; max-age=0"}; path=/`;
 }
+
+type Handler = (request: Request) => Response | Promise<Response>;
+
+/** Stub fetch with one handler for each "METHOD /path" key. Any other request fails the test. */
+export function stubRoutes(routes: Record<string, Handler>) {
+  return stubFetch(async (request) => {
+    const key = `${request.method} ${new URL(request.url).pathname}`;
+    const handler = routes[key];
+    if (handler === undefined) {
+      throw new Error(`Unexpected request: ${key}`);
+    }
+    return handler(request);
+  });
+}
+
+const AUTH_PATH = "/api/auth/browser/v1/auth";
+
+export const ROUTES = {
+  login: `POST ${AUTH_PATH}/login`,
+  health: "GET /api/v1/health/",
+};
