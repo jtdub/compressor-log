@@ -137,5 +137,11 @@ describe("auth", () => {
       expect(describeCall(request)).toBe(`DELETE ${BASE}/auth/session`);
       expect(request.headers.get("X-CSRFToken")).toBe("out-token");
     });
+
+    it.each([200, 403, 500])("rejects for the answer %s", async (status) => {
+      setCsrfCookie("t");
+      stubFetch(async () => jsonResponse({}, status));
+      await expect(logout()).rejects.toThrow();
+    });
   });
 });

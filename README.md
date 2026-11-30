@@ -211,6 +211,25 @@ pnpm lint && pnpm format:check && pnpm typecheck
 
 Vite forwards each request for `/api` to the API. To use another API address, set `VITE_API_PROXY_TARGET` before you run `pnpm dev`.
 
+The web app has two pages. The login page is at `/login`. The home page is at `/` and needs a login. An anonymous visitor of a page that needs a login goes to `/login`. After a good login, the app returns to that page.
+
+To log in during development, make a user first. This command makes the organization "Blue Hole Divers" with three verified users. The password of each user is `Dive-shop-2026`.
+
+```bash
+docker compose exec -T api python manage.py shell -c "
+from accounts.models import User
+from allauth.account.models import EmailAddress
+from orgs.models import Membership, Org
+org = Org.objects.create(name='Blue Hole Divers')
+for email, role in [('owner@example.com', 'owner'), ('admin@example.com', 'admin'), ('op@example.com', 'operator')]:
+    user = User.objects.create_user(email, 'Dive-shop-2026')
+    EmailAddress.objects.create(user=user, email=email, verified=True, primary=True)
+    Membership.objects.create(org=org, user=user, role=role)
+"
+```
+
+Open `http://localhost:5173`. Log in as `owner@example.com`. The home page shows your email address and a "Log out" button.
+
 The web app calls the API through a typed client. The file `web/src/api/schema.d.ts` holds the types. After you change `openapi/schema.yaml`, run this command. Then commit the file. CI fails when the file is not current.
 
 ```bash

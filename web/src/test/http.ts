@@ -40,6 +40,7 @@ const AUTH_PATH = "/api/auth/browser/v1/auth";
 
 export const ROUTES = {
   session: `GET ${AUTH_PATH}/session`,
+  logout: `DELETE ${AUTH_PATH}/session`,
   login: `POST ${AUTH_PATH}/login`,
   health: "GET /api/v1/health/",
 };

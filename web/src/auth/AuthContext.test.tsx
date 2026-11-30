@@ -2,8 +2,15 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { noSession, ROUTES, stubRoutes, userSession } from "../test/http";
-import { AuthProvider, RequireAuth, safeNext } from "./AuthContext";
+import {
+  jsonResponse,
+  noSession,
+  ROUTES,
+  setCsrfCookie,
+  stubRoutes,
+  userSession,
+} from "../test/http";
+import { AuthProvider, RequireAuth, safeNext, useAuth } from "./AuthContext";
 
 function LocationProbe() {
   const { pathname, search } = useLocation();
@@ -88,5 +95,43 @@ describe("RequireAuth", () => {
     stubRoutes({ [ROUTES.session]: () => new Promise<Response>(() => {}) });
     const { container } = renderProtected("/orgs/new");
     expect(container.textContent).toBe("");
+  });
+});
+
+function StateProbe() {
+  const { state, logout } = useAuth();
+  return (
+    <>
+      <p>{`state ${state.status}`}</p>
+      <button type="button" onClick={() => void logout()}>
+        Log out
+      </button>
+    </>
+  );
+}
+
+describe("logout", () => {
+  afterEach(() => {
+    cleanup();
+    setCsrfCookie(null);
+    vi.unstubAllGlobals();
+  });
+
+  it("calls the logout endpoint and clears the state", async () => {
+    setCsrfCookie("token");
+    const logout = vi.fn(() => jsonResponse({}, 401));
+    stubRoutes({
+      [ROUTES.session]: () => userSession("a@example.com"),
+      [ROUTES.logout]: logout,
+    });
+    render(
+      <AuthProvider>
+        <StateProbe />
+      </AuthProvider>,
+    );
+    await screen.findByText("state user");
+    screen.getByRole("button", { name: "Log out" }).click();
+    expect(await screen.findByText("state anonymous")).toBeTruthy();
+    expect(logout).toHaveBeenCalledTimes(1);
   });
 });
