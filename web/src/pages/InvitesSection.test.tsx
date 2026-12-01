@@ -29,6 +29,7 @@ const LOADING_TEXT = "Loading the invites.";
 const MEMBER_TEXT = "This address belongs to a member of the organization.";
 const TABLE = { name: "Open invites" };
 const ROW = "owner@example.com2026-12-07";
+process.env.TZ = "Pacific/Kiritimati";
 
 type Handler = (request: Request) => Response | Promise<Response>;
 
@@ -48,7 +49,7 @@ function held() {
 
 function invite(email: string, role = "operator") {
   return {
-    id: `id-${email}`,
+    id: `id-${email}-${role}`,
     email,
     role,
     invited_by_email: "owner@example.com",
@@ -131,10 +132,9 @@ describe("InvitesSection", () => {
     await renderMembers("admin", { [at("GET")]: list.handler }, false);
     await screen.findByText(LOADING_TEXT);
     expect(status().textContent).toBe(LOADING_TEXT);
-    const offsetTime = "2026-12-08T01:30:00+02:00";
     const open = {
       ...invite("diver@example.com", "admin"),
-      expires_at: offsetTime,
+      expires_at: "2026-12-08T01:30:00+02:00",
     };
     list.answer(jsonResponse([open], 200));
     const table = await screen.findByRole("table", TABLE);
