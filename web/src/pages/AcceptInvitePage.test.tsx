@@ -399,7 +399,9 @@ describe("AcceptInvitePage", () => {
       expect(callsOf(stub, ROUTES.logout)).toHaveLength(0);
       expect(callsOf(stub, ROUTES.inviteAccept)).toHaveLength(0);
 
-      fireEvent.click(screen.getByRole("button", { name: "Log out" }));
+      const logout = screen.getByRole("button", { name: "Log out" });
+      logout.focus();
+      fireEvent.click(logout);
       await waitFor(() => expect(screen.queryByText(WRONG_TEXT)).toBeNull());
       expect(callsOf(stub, ROUTES.logout)).toHaveLength(1);
       const next = lookup === FOUND ? "Accept invite" : "Log in";
