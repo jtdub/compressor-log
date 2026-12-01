@@ -5,6 +5,7 @@ import { api } from "../api/client";
 import {
   CSRF_FAILED_TEXT,
   FALLBACK_TEXT,
+  isCsrfFailure,
   toFormErrors,
   type FormErrors,
 } from "../api/errors";
@@ -15,14 +16,6 @@ const LIMIT_TEXT =
   "You tried to create too many organizations today. Try again tomorrow.";
 
 type CreateResult = { id: string } | { errors: FormErrors };
-
-function isCsrfFailure(error: unknown): boolean {
-  if (typeof error !== "object" || error === null) {
-    return true;
-  }
-  const { detail } = error as { detail?: unknown };
-  return typeof detail === "string" && detail.startsWith("CSRF Failed");
-}
 
 async function createOrg(name: string): Promise<CreateResult> {
   const { data, error, response } = await api.POST("/api/v1/orgs/", {
