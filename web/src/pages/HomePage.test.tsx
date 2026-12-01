@@ -17,7 +17,7 @@ const NO_ORGS = () => jsonResponse([], 200);
 
 function orgBody(name: string, role: string) {
   return {
-    id: `id-${name}`,
+    id: `id-${name.replaceAll(" ", "-")}`,
     name,
     role,
     currency: "USD",
@@ -157,6 +157,22 @@ describe("HomePage", () => {
     ]);
   });
 
+  it("links each org to the settings page of its id", async () => {
+    stubHome(API_OK, () =>
+      jsonResponse(
+        [orgBody("Blue Hole Divers", "owner"), orgBody("Reef Divers", "admin")],
+        200,
+      ),
+    );
+    renderApp("/");
+    const blue = await screen.findByRole("link", { name: "Blue Hole Divers" });
+    const reef = screen.getByRole("link", { name: "Reef Divers" });
+    expect(blue.getAttribute("href")).toBe(
+      "/orgs/id-Blue-Hole-Divers/settings",
+    );
+    expect(reef.getAttribute("href")).toBe("/orgs/id-Reef-Divers/settings");
+  });
+
   it("shows a link to create an org when the user has no org in SaaS mode", async () => {
     stubHome(API_OK, NO_ORGS, () => jsonResponse({ saas_mode: true }, 200));
     renderApp("/");
@@ -193,7 +209,7 @@ describe("HomePage", () => {
       () => jsonResponse({ saas_mode: false }, 200),
     );
     renderApp("/");
-    await screen.findByText("Reef Divers: Owner");
+    await screen.findByRole("link", { name: "Reef Divers" });
     await screen.findByText("API: ok");
     expect(
       screen.queryByRole("link", { name: "Create an organization" }),
