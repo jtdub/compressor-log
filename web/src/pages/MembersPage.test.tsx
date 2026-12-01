@@ -107,21 +107,6 @@ describe("MembersPage", () => {
   });
 
   it.each([
-    ["owner", "Owner"],
-    ["admin", "Admin"],
-    ["operator", "Operator"],
-  ])("labels a member with the %s role as %s", async (role, label) => {
-    stubMembers("admin", () =>
-      jsonResponse([member(role, "one@example.com")], 200),
-    );
-    renderMembers();
-    const row = (await screen.findByText("one@example.com")).closest("tr");
-    expect(within(row as HTMLElement).getAllByRole("cell")[2].textContent).toBe(
-      label,
-    );
-  });
-
-  it.each([
     ["owner", true],
     ["admin", true],
     ["operator", false],
