@@ -485,6 +485,7 @@ describe("MembersPage", () => {
     const select = screen.getByLabelText(OP_ROLE);
     fireEvent.change(select, { target: { value: "admin" } });
     await vi.waitFor(() => expect(ariaDisabled(OP_ROLE)).toBe("true"));
+    expect(select).toHaveProperty("disabled", false);
     expect(ariaDisabled("Remove op@example.com")).toBe("true");
     expect(ariaDisabled("Role of bea@example.com")).toBe("false");
     await vi.waitFor(() => expect(requestsOf(stub, "PATCH")).toHaveLength(1));
@@ -506,6 +507,7 @@ describe("MembersPage", () => {
     const button = screen.getByLabelText(BEA_REMOVE);
     fireEvent.click(button);
     await vi.waitFor(() => expect(ariaDisabled(BEA_REMOVE)).toBe("true"));
+    expect(button).toHaveProperty("disabled", false);
     expect(ariaDisabled("Role of bea@example.com")).toBe("true");
     await vi.waitFor(() => expect(requestsOf(stub, "DELETE")).toHaveLength(1));
     fireEvent.click(button);
