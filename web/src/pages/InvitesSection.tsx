@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { api } from "../api/client";
 import {
@@ -13,6 +13,11 @@ import { ROLE_NAMES } from "../orgs/roles";
 import { FieldError, formErrorTexts } from "./FormErrors";
 
 type Invite = components["schemas"]["Invite"];
+
+const SENT_TEXT = "You sent the invite.";
+const REVOKED_TEXT = "You revoked the invite.";
+const RESENT_TEXT = "You sent the invite again.";
+const CLOSED_TEXT = "This invite is not open any more.";
 
 type Loaded = { orgId: string; invites: Invite[] | null };
 
@@ -37,7 +42,113 @@ function failureErrors(error: unknown, response: Response): FormErrors {
   return toFormErrors(error);
 }
 
-function InviteTable({ invites }: { invites: Invite[] }) {
+type RowProps = {
+  orgId: string;
+  invite: Invite;
+  onNotice: (text: string | null) => void;
+  onRevoked: (id: string) => void;
+  onReload: () => void;
+};
+
+type Request = () => Promise<{ error?: unknown; response: Response }>;
+
+function InviteRow({ orgId, invite, onNotice, onRevoked, onReload }: RowProps) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const params = { path: { org_id: orgId, id: invite.id } };
+
+  async function act(
+    confirmText: string | null,
+    request: Request,
+    done: () => void,
+  ) {
+    if (busy || (confirmText && !window.confirm(confirmText))) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    onNotice(null);
+    try {
+      const { error, response } = await request();
+      if (!mounted.current) {
+        return;
+      }
+      if (response.ok) {
+        done();
+      } else if (response.status === 404) {
+        onNotice(CLOSED_TEXT);
+        onReload();
+      } else {
+        setError(failureErrors(error, response).form ?? FALLBACK_TEXT);
+      }
+    } catch {
+      setError(FALLBACK_TEXT);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const revoke = () =>
+    act(
+      `Revoke the invite for ${invite.email}? The person cannot use the link.`,
+      () => api.DELETE("/api/v1/orgs/{org_id}/invites/{id}/", { params }),
+      () => {
+        onRevoked(invite.id);
+        onNotice(REVOKED_TEXT);
+      },
+    );
+  const resend = () =>
+    act(
+      null,
+      () => api.POST("/api/v1/orgs/{org_id}/invites/{id}/resend/", { params }),
+      () => {
+        onNotice(RESENT_TEXT);
+        onReload();
+      },
+    );
+
+  return (
+    <tr>
+      <td style={{ overflowWrap: "anywhere" }}>{invite.email}</td>
+      <td>{ROLE_NAMES[invite.role]}</td>
+      <td style={{ overflowWrap: "anywhere" }}>
+        {invite.invited_by_email ?? "Unknown"}
+      </td>
+      <td>{new Date(invite.expires_at).toISOString().slice(0, 10)}</td>
+      <td>
+        <button
+          type="button"
+          aria-label={`Revoke ${invite.email}`}
+          aria-disabled={busy}
+          onClick={revoke}
+        >
+          Revoke
+        </button>
+        <button
+          type="button"
+          aria-label={`Send again ${invite.email}`}
+          aria-disabled={busy}
+          onClick={resend}
+        >
+          Send again
+        </button>
+        {error && <p role="alert">{error}</p>}
+      </td>
+    </tr>
+  );
+}
+
+function InviteTable({
+  invites,
+  ...actions
+}: { invites: Invite[] } & Omit<RowProps, "invite">) {
   return (
     <table>
       <caption>Open invites</caption>
@@ -47,16 +158,12 @@ function InviteTable({ invites }: { invites: Invite[] }) {
           <th scope="col">Role</th>
           <th scope="col">Invited by</th>
           <th scope="col">Expires (UTC)</th>
+          <th scope="col">Actions</th>
         </tr>
       </thead>
       <tbody>
         {invites.map((invite) => (
-          <tr key={invite.id}>
-            <td style={{ overflowWrap: "anywhere" }}>{invite.email}</td>
-            <td>{ROLE_NAMES[invite.role]}</td>
-            <td>{invite.invited_by_email ?? "Unknown"}</td>
-            <td>{new Date(invite.expires_at).toISOString().slice(0, 10)}</td>
-          </tr>
+          <InviteRow key={invite.id} invite={invite} {...actions} />
         ))}
       </tbody>
     </table>
@@ -69,7 +176,7 @@ export default function InvitesSection({ orgId }: { orgId: string }) {
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<Invite["role"]>("operator");
   const [errors, setErrors] = useState<FormErrors | null>(null);
-  const [sent, setSent] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -86,18 +193,23 @@ export default function InvitesSection({ orgId }: { orgId: string }) {
 
   const invites = loaded?.orgId === orgId ? loaded.invites : undefined;
 
-  function addInvite(invite: Invite) {
+  function changeInvites(update: (list: Invite[]) => Invite[]) {
     setLoaded((current) =>
       current?.orgId === orgId && current.invites
-        ? {
-            orgId,
-            invites: [
-              ...current.invites.filter((item) => item.email !== invite.email),
-              invite,
-            ],
-          }
+        ? { orgId, invites: update(current.invites) }
         : current,
     );
+  }
+
+  function addInvite(invite: Invite) {
+    changeInvites((list) => [
+      ...list.filter((item) => item.email !== invite.email),
+      invite,
+    ]);
+  }
+
+  function reload() {
+    readInvites(orgId).then((fresh) => fresh && changeInvites(() => fresh));
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -107,7 +219,7 @@ export default function InvitesSection({ orgId }: { orgId: string }) {
     }
     setBusy(true);
     setErrors(null);
-    setSent(false);
+    setNotice(null);
     try {
       const { data, error, response } = await api.POST(
         "/api/v1/orgs/{org_id}/invites/",
@@ -116,7 +228,7 @@ export default function InvitesSection({ orgId }: { orgId: string }) {
       if (data) {
         addInvite(data);
         setEmail("");
-        setSent(true);
+        setNotice(SENT_TEXT);
       } else {
         setErrors(failureErrors(error, response));
       }
@@ -132,11 +244,7 @@ export default function InvitesSection({ orgId }: { orgId: string }) {
     <section aria-labelledby="invites-heading">
       <h2 id="invites-heading">Invites</h2>
       <p role="status">
-        {invites === undefined
-          ? "Loading the invites."
-          : sent
-            ? "You sent the invite."
-            : ""}
+        {invites === undefined ? "Loading the invites." : (notice ?? "")}
       </p>
       <form onSubmit={handleSubmit}>
         {errors &&
@@ -177,7 +285,17 @@ export default function InvitesSection({ orgId }: { orgId: string }) {
       </form>
       {invites === null && <p role="alert">{FALLBACK_TEXT}</p>}
       {invites?.length === 0 && <p>No invites are open.</p>}
-      {invites && invites.length > 0 && <InviteTable invites={invites} />}
+      {invites && invites.length > 0 && (
+        <InviteTable
+          orgId={orgId}
+          invites={invites}
+          onNotice={setNotice}
+          onRevoked={(id) =>
+            changeInvites((list) => list.filter((item) => item.id !== id))
+          }
+          onReload={reload}
+        />
+      )}
     </section>
   );
 }
