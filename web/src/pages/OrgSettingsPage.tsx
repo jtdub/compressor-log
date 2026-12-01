@@ -213,6 +213,11 @@ function OrgSettings({ orgId }: { orgId: string }) {
       <p>
         <Link to="/">Your organizations</Link>
       </p>
+      {org.status === "ready" && org.org.role !== "operator" && (
+        <p>
+          <Link to={`/orgs/${orgId}/members`}>Members</Link>
+        </p>
+      )}
       <p role="status">{statusText}</p>
       {org.status === "not found" && <p role="alert">{NOT_FOUND_TEXT}</p>}
       {org.status === "error" && <p role="alert">{FALLBACK_TEXT}</p>}

@@ -129,6 +129,22 @@ describe("OrgSettingsPage", () => {
     },
   );
 
+  it.each([
+    ["owner", true],
+    ["admin", true],
+    ["operator", false],
+  ])("treats the %s role: Members link is %s", async (role, hasLink) => {
+    stubOrg(() => jsonResponse(orgBody({ role }), 200));
+    renderSettings();
+    await vi.waitFor(() =>
+      expect(screen.getByRole("status").textContent).toBe(""),
+    );
+    const link = screen.queryByRole("link", { name: "Members" });
+    expect(link?.getAttribute("href") ?? null).toBe(
+      hasLink ? `/orgs/${ORG_ID}/members` : null,
+    );
+  });
+
   it("shows Organization not found for a 404", async () => {
     stubOrg(() => jsonResponse({ detail: "Not found." }, 404));
     renderSettings();

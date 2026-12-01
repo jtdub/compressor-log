@@ -7,6 +7,7 @@ import { useSaasMode } from "../api/config";
 import { FALLBACK_TEXT } from "../api/errors";
 import type { components } from "../api/schema";
 import { useAuth } from "../auth/AuthContext";
+import { ROLE_NAMES } from "../orgs/roles";
 
 const HEALTH_TIMEOUT_MS = 5000;
 
@@ -17,11 +18,6 @@ type OrgsState =
   | { status: "error" }
   | { status: "ready"; orgs: Org[] };
 
-const ROLE_NAMES: Record<Org["role"], string> = {
-  owner: "Owner",
-  admin: "Admin",
-  operator: "Operator",
-};
 const INVITE_TEXT =
   "You need an invite to join an organization. Ask an owner or an admin to send you one.";
 
