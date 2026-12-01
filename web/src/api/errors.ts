@@ -6,6 +6,9 @@ export type FormErrors = {
 
 export const FALLBACK_TEXT = "The request failed. Try again.";
 
+export const CSRF_FAILED_TEXT =
+  "Your session expired. Reload the page and try again.";
+
 type Body = Record<string, unknown>;
 
 function isBody(value: unknown): value is Body {

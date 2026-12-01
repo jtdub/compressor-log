@@ -171,6 +171,36 @@ describe("HomePage", () => {
     expect(screen.queryByRole("list")).toBeNull();
   });
 
+  it("shows a link to create an org below the list when the user has orgs in SaaS mode", async () => {
+    stubHome(
+      API_OK,
+      () => jsonResponse([orgBody("Reef Divers", "owner")], 200),
+      () => jsonResponse({ saas_mode: true }, 200),
+    );
+    renderApp("/");
+    const link = await screen.findByRole("link", {
+      name: "Create an organization",
+    });
+    expect(link.getAttribute("href")).toBe("/orgs/new");
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.queryByText(/invite/)).toBeNull();
+  });
+
+  it("shows no link and no invite text when the user has orgs in self-hosted mode", async () => {
+    stubHome(
+      API_OK,
+      () => jsonResponse([orgBody("Reef Divers", "owner")], 200),
+      () => jsonResponse({ saas_mode: false }, 200),
+    );
+    renderApp("/");
+    await screen.findByText("Reef Divers: Owner");
+    await screen.findByText("API: ok");
+    expect(
+      screen.queryByRole("link", { name: "Create an organization" }),
+    ).toBeNull();
+    expect(screen.queryByText(/invite/)).toBeNull();
+  });
+
   it("shows that an invite is necessary when the user has no org in self-hosted mode", async () => {
     stubHome(API_OK, NO_ORGS, () => jsonResponse({ saas_mode: false }, 200));
     renderApp("/");
@@ -194,11 +224,15 @@ describe("HomePage", () => {
       },
     ],
   ])("shows an alert and no empty state after %s", async (_name, orgs) => {
-    stubHome(API_OK, orgs);
+    stubHome(API_OK, orgs, () => jsonResponse({ saas_mode: true }, 200));
     renderApp("/");
     expect((await screen.findByRole("alert")).textContent).toBe(
       "The request failed. Try again.",
     );
+    await screen.findByText("API: ok");
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
     expect(screen.queryByText(/not a member/)).toBeNull();
     expect(screen.queryByRole("list")).toBeNull();
     expect(screen.queryByText(/invite/)).toBeNull();

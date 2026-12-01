@@ -16,6 +16,8 @@ MakeUser = Callable[[str], User]
 ClientFor = Callable[[User], APIClient]
 
 LIST_URL = "/api/v1/orgs/"
+HOSTED_ONLY_TEXT = "You can create an organization only on the hosted service."
+VERIFY_TEXT = "Verify your email address before you create an organization."
 BODY = {"name": "Plant One"}
 
 
@@ -44,6 +46,7 @@ def test_post_returns_403_when_saas_mode_is_off(
     client = client_for(make_user("a@example.com"))
     response = client.post(LIST_URL, BODY, format="json")
     assert response.status_code == 403
+    assert response.json() == {"detail": HOSTED_ONLY_TEXT}
     assert not Org.objects.exists()
 
 
@@ -54,9 +57,20 @@ def test_post_returns_403_without_a_verified_address(
     unverified = User.objects.create_user("u@example.com", password="s3cret-pass")
     EmailAddress.objects.create(user=unverified, email="u@example.com", verified=False)
     bare = User.objects.create_user("b@example.com", password="s3cret-pass")
-    assert client_for(unverified).post(LIST_URL, BODY, format="json").status_code == 403
-    assert client_for(bare).post(LIST_URL, BODY, format="json").status_code == 403
+    for user in (unverified, bare):
+        response = client_for(user).post(LIST_URL, BODY, format="json")
+        assert response.status_code == 403
+        assert response.json() == {"detail": VERIFY_TEXT}
     assert not Org.objects.exists()
+
+
+def test_post_gives_the_hosted_service_text_when_both_causes_hold(
+    client_for: ClientFor, monkeypatch: MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "SAAS_MODE", False)
+    unverified = User.objects.create_user("u@example.com", password="s3cret-pass")
+    response = client_for(unverified).post(LIST_URL, BODY, format="json")
+    assert response.json() == {"detail": HOSTED_ONLY_TEXT}
 
 
 def test_anonymous_post_returns_403() -> None:
