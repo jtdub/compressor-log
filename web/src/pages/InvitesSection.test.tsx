@@ -535,6 +535,19 @@ describe("InvitesSection", () => {
     expect(status().textContent).toBe("");
   });
 
+  it("keeps the old rows when the reload after a send again fails", async () => {
+    const answers = [reply(200, [invite("a@example.com")]), reply(500)];
+    await renderMembers("owner", {
+      [at("GET")]: () => answers.shift()!(),
+      [one("POST", "id-a@example.com-operator", "resend/")]: noContent,
+    });
+    press("Send again", "a@example.com");
+    await screen.findByText(RESENT_TEXT);
+    await later();
+    expect(rows()).toEqual([`a@example.comOperator${ROW}`]);
+    expect(screen.queryByText(EMPTY_TEXT)).toBeNull();
+  });
+
   it("drops a late reload answer of the old org", async () => {
     const reload = held();
     const answers = [reply(200, [invite("a@example.com")]), reload.handler];
