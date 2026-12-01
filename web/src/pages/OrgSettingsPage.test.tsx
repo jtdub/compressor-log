@@ -132,7 +132,7 @@ describe("OrgSettingsPage", () => {
   it.each([
     ["owner", true],
     ["admin", true],
-    ["operator", false],
+    ["operator", true],
   ])("treats the %s role: Members link is %s", async (role, hasLink) => {
     stubOrg(() => jsonResponse(orgBody({ role }), 200));
     renderSettings();

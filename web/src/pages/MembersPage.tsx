@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router";
 
 import { api } from "../api/client";
 import {
@@ -17,6 +17,7 @@ const NOT_FOUND_TEXT = "Organization not found";
 const ADMIN_ONLY_TEXT = "This page needs the Admin role.";
 const LOADING_TEXT = "Loading the members.";
 const NO_NAME_TEXT = "Not set";
+const LEAVE_LABEL = "Leave this organization";
 
 function memberName(member: Member): string {
   return `${member.first_name} ${member.last_name}`.trim() || NO_NAME_TEXT;
@@ -32,24 +33,9 @@ function failureText(error: unknown, response: Response): string {
   return form ?? Object.values(fields)[0] ?? FALLBACK_TEXT;
 }
 
-type RowProps = {
-  orgId: string;
-  member: Member;
-  isViewer: boolean;
-  onChanged: (member: Member) => void;
-  onRemoved: (id: string) => void;
-};
-
-function MemberRow({
-  orgId,
-  member,
-  isViewer,
-  onChanged,
-  onRemoved,
-}: RowProps) {
+function useBusyRunner() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const path = { org_id: orgId, id: member.id };
 
   async function run(action: () => Promise<void>) {
     if (busy) {
@@ -65,6 +51,31 @@ function MemberRow({
       setBusy(false);
     }
   }
+
+  return { busy, error, setError, run };
+}
+
+type RowProps = {
+  orgId: string;
+  member: Member;
+  isViewer: boolean;
+  isOwnerViewer: boolean;
+  onTransferred: () => void;
+  onChanged: (member: Member) => void;
+  onRemoved: (id: string) => void;
+};
+
+function MemberRow({
+  orgId,
+  member,
+  isViewer,
+  isOwnerViewer,
+  onTransferred,
+  onChanged,
+  onRemoved,
+}: RowProps) {
+  const { busy, error, setError, run } = useBusyRunner();
+  const path = { org_id: orgId, id: member.id };
 
   const changeRole = (role: Member["role"]) =>
     run(async () => {
@@ -101,6 +112,28 @@ function MemberRow({
     });
   };
 
+  const makeOwner = () => {
+    if (
+      busy ||
+      !window.confirm(
+        `Make ${member.email} the owner of this organization? You become an Admin.`,
+      )
+    ) {
+      return;
+    }
+    return run(async () => {
+      const { error, response } = await api.POST(
+        "/api/v1/orgs/{org_id}/transfer-ownership/",
+        { params: { path: { org_id: orgId } }, body: { member_id: member.id } },
+      );
+      if (response.ok) {
+        onTransferred();
+      } else {
+        setError(failureText(error, response));
+      }
+    });
+  };
+
   return (
     <tr>
       <td>{memberName(member)}</td>
@@ -131,6 +164,16 @@ function MemberRow({
             >
               Remove
             </button>
+            {isOwnerViewer && (
+              <button
+                type="button"
+                aria-label={`Make owner ${member.email}`}
+                aria-disabled={busy}
+                onClick={makeOwner}
+              >
+                Make owner
+              </button>
+            )}
           </>
         )}
         {error && <p role="alert">{error}</p>}
@@ -143,10 +186,14 @@ function MemberTable({
   orgId,
   initial,
   viewerEmail,
+  isOwnerViewer,
+  onTransferred,
 }: {
   orgId: string;
   initial: Member[];
   viewerEmail: string;
+  isOwnerViewer: boolean;
+  onTransferred: () => void;
 }) {
   const [members, setMembers] = useState(initial);
   return (
@@ -167,6 +214,8 @@ function MemberTable({
             orgId={orgId}
             member={member}
             isViewer={member.email.toLowerCase() === viewerEmail}
+            isOwnerViewer={isOwnerViewer}
+            onTransferred={onTransferred}
             onChanged={(changed) =>
               setMembers((list) =>
                 list.map((item) => (item.id === changed.id ? changed : item)),
@@ -182,7 +231,59 @@ function MemberTable({
   );
 }
 
-function Members({ orgId }: { orgId: string }) {
+function LeaveButton({ orgId, orgName }: { orgId: string; orgName: string }) {
+  const navigate = useNavigate();
+  const { busy, error, setError, run } = useBusyRunner();
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  const leave = () => {
+    if (
+      busy ||
+      !window.confirm(`Leave ${orgName}? You lose access to this organization.`)
+    ) {
+      return;
+    }
+    return run(async () => {
+      const { error, response } = await api.POST(
+        "/api/v1/orgs/{org_id}/leave/",
+        { params: { path: { org_id: orgId } } },
+      );
+      if (!mounted.current) {
+        return;
+      }
+      if (response.ok) {
+        navigate("/", { replace: true });
+      } else {
+        setError(failureText(error, response));
+      }
+    });
+  };
+
+  return (
+    <>
+      <p>
+        <button type="button" aria-disabled={busy} onClick={leave}>
+          {LEAVE_LABEL}
+        </button>
+      </p>
+      {error && <p role="alert">{error}</p>}
+    </>
+  );
+}
+
+function Members({
+  orgId,
+  onTransferred,
+}: {
+  orgId: string;
+  onTransferred: () => void;
+}) {
   const org = useOrg(orgId);
   const { state: auth } = useAuth();
   const viewerEmail = auth.status === "user" ? auth.email.toLowerCase() : "";
@@ -208,14 +309,26 @@ function Members({ orgId }: { orgId: string }) {
           orgId={orgId}
           initial={members.members}
           viewerEmail={viewerEmail}
+          isOwnerViewer={org.org.role === "owner"}
+          onTransferred={onTransferred}
         />
+      )}
+      {org.status === "ready" && org.org.role !== "owner" && (
+        <LeaveButton orgId={orgId} orgName={org.org.name} />
       )}
     </main>
   );
 }
 
-/** Show the members of the organization in the URL with their roles. An owner or an admin changes a role and removes a member. An Operator sees a text that the page needs the Admin role. */
+/** Show the members of the organization in the URL with their roles. An owner or an admin changes a role and removes a member. The owner gives the ownership to a member. A member who is not the owner leaves the organization. An Operator sees a text that the page needs the Admin role. */
 export default function MembersPage() {
   const { orgId = "" } = useParams();
-  return <Members orgId={orgId} />;
+  const [transfers, setTransfers] = useState(0);
+  return (
+    <Members
+      key={transfers}
+      orgId={orgId}
+      onTransferred={() => setTransfers((count) => count + 1)}
+    />
+  );
 }
