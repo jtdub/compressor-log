@@ -100,8 +100,8 @@ function InviteView({ token }: { token: string }) {
           <p>The invite is for {view.invite.email}.</p>
           {view.invite.account_exists ? (
             <p>
-              This address already has an account. Log in, then open the link in
-              your email again.
+              This address already has an account. Log in first. Then open the
+              link in your email again.
             </p>
           ) : (
             <AcceptForm

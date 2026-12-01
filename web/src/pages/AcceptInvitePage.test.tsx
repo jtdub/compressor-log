@@ -45,6 +45,8 @@ const NOT_FOUND = () => jsonResponse({ detail: "Not valid." }, 404);
 const HTML_403 = () => new Response("<h1>CSRF</h1>", { status: 403 });
 const CSRF_403 = () => jsonResponse({ detail: "CSRF Failed: x." }, 403);
 const WRONG_403 = () => jsonResponse({ detail: "Log out first." }, 403);
+const SLOW_DOWN = () => jsonResponse({ detail: "Slow down." }, 429);
+const BAD_GATEWAY = () => new Response("<h1>Bad</h1>", { status: 502 });
 const OFFLINE = () => Promise.reject(new TypeError("x"));
 
 function stubInvite(lookup: Handler, accept: Handler = ACCEPT_OK) {
@@ -218,6 +220,7 @@ describe("AcceptInvitePage", () => {
 
   it.each([
     ["a 404", NOT_FOUND, NOT_VALID_TEXT],
+    ["a 429", SLOW_DOWN, "Slow down."],
     ["a network failure", OFFLINE, GENERAL_TEXT],
   ])("shows no form for %s on the lookup", async (_name, answer, text) => {
     stubInvite(answer);
@@ -250,6 +253,7 @@ describe("AcceptInvitePage", () => {
     ["an HTML 403", HTML_403, CSRF_TEXT],
     ["a JSON CSRF 403", CSRF_403, CSRF_TEXT],
     ["a 403 of another kind", WRONG_403, "Log out first."],
+    ["an HTML 502", BAD_GATEWAY, GENERAL_TEXT],
     ["a network failure", OFFLINE, GENERAL_TEXT],
   ])("shows the right text for %s on accept", async (_name, answer, text) => {
     stubInvite(FOUND, answer);
