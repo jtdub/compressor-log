@@ -12,6 +12,7 @@ import { useAuth } from "../auth/AuthContext";
 import { ROLE_NAMES } from "../orgs/roles";
 import { useMembers, type Member } from "../orgs/useMembers";
 import { useOrg } from "../orgs/useOrg";
+import InvitesSection from "./InvitesSection";
 
 const NOT_FOUND_TEXT = "Organization not found";
 const ADMIN_ONLY_TEXT = "This page needs the Admin role.";
@@ -313,6 +314,7 @@ function Members({
           onTransferred={onTransferred}
         />
       )}
+      {canRead && <InvitesSection orgId={orgId} />}
       {org.status === "ready" && org.org.role !== "owner" && (
         <LeaveButton orgId={orgId} orgName={org.org.name} />
       )}
