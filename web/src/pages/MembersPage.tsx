@@ -81,6 +81,7 @@ function MemberRow({
 
   const remove = () => {
     if (
+      busy ||
       !window.confirm(
         `Remove ${member.email} from this organization? This member loses access.`,
       )
@@ -111,7 +112,7 @@ function MemberRow({
             <select
               aria-label={`Role of ${member.email}`}
               value={member.role}
-              disabled={busy}
+              aria-disabled={busy}
               onChange={(event) =>
                 changeRole(event.target.value as Member["role"])
               }
@@ -125,7 +126,7 @@ function MemberRow({
             <button
               type="button"
               aria-label={`Remove ${member.email}`}
-              disabled={busy}
+              aria-disabled={busy}
               onClick={remove}
             >
               Remove

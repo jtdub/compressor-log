@@ -87,6 +87,10 @@ function requestsOf(stub: ReturnType<typeof stubRoutes>, method: string) {
   return stub.mock.calls.filter(([request]) => request.method === method);
 }
 
+function ariaDisabled(label: string) {
+  return screen.getByLabelText(label).getAttribute("aria-disabled");
+}
+
 function paths(stub: ReturnType<typeof stubRoutes>) {
   return stub.mock.calls.map(([request]) => new URL(request.url).pathname);
 }
@@ -297,6 +301,8 @@ describe("MembersPage", () => {
     return within(screen.getByText(email).closest("tr") as HTMLElement);
   }
 
+  const OP_ROLE = "Role of op@example.com";
+  const BEA_REMOVE = "Remove bea@example.com";
   const BEA = `${MEMBERS_PATH}id-bea/`;
   const OP = `${MEMBERS_PATH}id-op/`;
 
@@ -403,9 +409,7 @@ describe("MembersPage", () => {
           ? jsonResponse({}, 500)
           : jsonResponse(member("admin", "op@example.com"), 200),
     });
-    const select = screen.getByRole("combobox", {
-      name: "Role of op@example.com",
-    });
+    const select = screen.getByLabelText(OP_ROLE);
     fireEvent.change(select, { target: { value: "admin" } });
     await screen.findByRole("alert");
     fireEvent.change(select, { target: { value: "admin" } });
@@ -478,22 +482,17 @@ describe("MembersPage", () => {
       [`PATCH ${OP}`]: () =>
         new Promise<Response>((resolve) => (answer = resolve)),
     });
-    const select = screen.getByRole("combobox", {
-      name: "Role of op@example.com",
-    });
+    const select = screen.getByLabelText(OP_ROLE);
     fireEvent.change(select, { target: { value: "admin" } });
-    await vi.waitFor(() => expect(select).toHaveProperty("disabled", true));
-    expect(
-      screen.getByRole("button", { name: "Remove op@example.com" }),
-    ).toHaveProperty("disabled", true);
-    expect(
-      screen.getByRole("combobox", { name: "Role of bea@example.com" }),
-    ).toHaveProperty("disabled", false);
+    await vi.waitFor(() => expect(ariaDisabled(OP_ROLE)).toBe("true"));
+    expect(ariaDisabled("Remove op@example.com")).toBe("true");
+    expect(ariaDisabled("Role of bea@example.com")).toBe("false");
     await vi.waitFor(() => expect(requestsOf(stub, "PATCH")).toHaveLength(1));
-    fireEvent.change(select, { target: { value: "operator" } });
+    fireEvent.change(select, { target: { value: "admin" } });
     await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(select).toHaveProperty("value", "operator");
     answer(jsonResponse(member("admin", "op@example.com"), 200));
-    await vi.waitFor(() => expect(select).toHaveProperty("disabled", false));
+    await vi.waitFor(() => expect(ariaDisabled(OP_ROLE)).toBe("false"));
     expect(requestsOf(stub, "PATCH")).toHaveLength(1);
   });
 
@@ -504,14 +503,10 @@ describe("MembersPage", () => {
       [`DELETE ${BEA}`]: () =>
         new Promise<Response>((resolve) => (answer = resolve)),
     });
-    const button = screen.getByRole("button", {
-      name: "Remove bea@example.com",
-    });
+    const button = screen.getByLabelText(BEA_REMOVE);
     fireEvent.click(button);
-    await vi.waitFor(() => expect(button).toHaveProperty("disabled", true));
-    expect(
-      screen.getByRole("combobox", { name: "Role of bea@example.com" }),
-    ).toHaveProperty("disabled", true);
+    await vi.waitFor(() => expect(ariaDisabled(BEA_REMOVE)).toBe("true"));
+    expect(ariaDisabled("Role of bea@example.com")).toBe("true");
     await vi.waitFor(() => expect(requestsOf(stub, "DELETE")).toHaveLength(1));
     fireEvent.click(button);
     await new Promise((resolve) => setTimeout(resolve, 20));
