@@ -142,6 +142,27 @@ export async function requestPasswordReset(
   };
 }
 
+/** Set a new password with the key of the reset link. */
+export async function resetPassword(
+  key: string,
+  password: string,
+): Promise<ResetRequestResult> {
+  const { status, body } = await request("POST", "/auth/password/reset", {
+    key,
+    password,
+  });
+  if (status === 200 || status === 401) {
+    return { ok: true };
+  }
+  return {
+    ok: false,
+    errors:
+      status === 403
+        ? { form: CSRF_FAILED_TEXT, fields: {} }
+        : toFormErrors(body),
+  };
+}
+
 /** End the session of the user. Throw when the API does not confirm it. */
 export async function logout(): Promise<void> {
   const { status } = await request("DELETE", "/auth/session");
