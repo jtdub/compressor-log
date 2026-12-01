@@ -30,6 +30,7 @@ const TRANSFER_PATH = `/api/v1/orgs/${ORG_ID}/transfer-ownership/`;
 const LEAVE_PATH = `/api/v1/orgs/${ORG_ID}/leave/`;
 const DENIED_TEXT = "You do not have permission to perform this action.";
 const LEAVE_LABEL = "Leave this organization";
+const pageStatus = () => screen.getAllByRole("status")[0];
 
 function orgBody(role: string, id = ORG_ID, name = "Blue Hole Divers") {
   return {
@@ -72,6 +73,7 @@ function stubMembers(
 ) {
   return stubRoutes({
     [ROUTES.session]: () => userSession(viewer),
+    [`GET /api/v1/orgs/${ORG_ID}/invites/`]: () => jsonResponse([], 200),
     ...extra,
     [`GET /api/v1/orgs/${ORG_ID}/`]: () => jsonResponse(orgBody(role), 200),
     [`GET ${MEMBERS_PATH}`]: members,
@@ -167,9 +169,7 @@ describe("MembersPage", () => {
     async (role, viewer, controlled, ownable) => {
       stubMembers(role, () => jsonResponse(MEMBERS, 200), viewer);
       renderMembers();
-      await vi.waitFor(() =>
-        expect(screen.getByRole("status").textContent).toBe(""),
-      );
+      await vi.waitFor(() => expect(pageStatus().textContent).toBe(""));
       for (const { email } of MEMBERS) {
         const name = email.split("@")[0];
         expect(
@@ -187,7 +187,10 @@ describe("MembersPage", () => {
         leaves,
       );
       expect(screen.getAllByRole("button", { hidden: false })).toHaveLength(
-        controlled.length + ownable.length + (leaves ? 1 : 0),
+        controlled.length +
+          ownable.length +
+          (leaves ? 1 : 0) +
+          (role === "operator" ? 0 : 1),
       );
       expect(!!screen.queryByText(ADMIN_ONLY_TEXT)).toBe(role === "operator");
     },
@@ -223,12 +226,12 @@ describe("MembersPage", () => {
       () => new Promise<Response>((r) => (answer = r)),
     );
     renderMembers();
-    expect((await screen.findByRole("status")).textContent).toBe(LOADING_TEXT);
+    await screen.findByText(LOADING_TEXT);
     await vi.waitFor(() => expect(paths(stub)).toContain(MEMBERS_PATH));
-    expect(screen.getByRole("status").textContent).toBe(LOADING_TEXT);
+    expect(pageStatus().textContent).toBe(LOADING_TEXT);
     answer(jsonResponse(MEMBERS, 200));
     await screen.findByRole("table");
-    expect(screen.getByRole("status").textContent).toBe("");
+    expect(pageStatus().textContent).toBe("");
   });
 
   it("shows the not found text for an unknown org", async () => {
@@ -288,7 +291,7 @@ describe("MembersPage", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(screen.getByText("reef@example.com")).toBeTruthy();
     expect(screen.queryByText("old@example.com")).toBeNull();
-    expect(screen.getByRole("status").textContent).toBe("");
+    expect(pageStatus().textContent).toBe("");
   });
 
   it("shows no member of the old org while the members of the new org load", async () => {
@@ -306,9 +309,7 @@ describe("MembersPage", () => {
     renderMembers();
     await screen.findByText("old@example.com");
     screen.getByRole("link", { name: "go to other" }).click();
-    await vi.waitFor(() =>
-      expect(screen.getByRole("status").textContent).toBe(LOADING_TEXT),
-    );
+    await vi.waitFor(() => expect(pageStatus().textContent).toBe(LOADING_TEXT));
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(screen.queryByText("old@example.com")).toBeNull();
     expect(screen.queryByRole("table")).toBeNull();
