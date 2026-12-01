@@ -46,6 +46,8 @@ export const ROUTES = {
   verifyEmail: `POST ${AUTH_PATH}/email/verify`,
   passwordRequest: `POST ${AUTH_PATH}/password/request`,
   passwordReset: `POST ${AUTH_PATH}/password/reset`,
+  inviteLookup: "POST /api/v1/invites/lookup/",
+  inviteAccept: "POST /api/v1/invites/accept/",
   config: "GET /api/v1/config/",
   health: "GET /api/v1/health/",
   orgs: "GET /api/v1/orgs/",

@@ -1,6 +1,7 @@
 import { Route, Routes } from "react-router";
 
 import { AuthProvider, RequireAuth } from "./auth/AuthContext";
+import AcceptInvitePage from "./pages/AcceptInvitePage";
 import CreateOrgPage from "./pages/CreateOrgPage";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 import HomePage from "./pages/HomePage";
@@ -21,6 +22,7 @@ export default function App() {
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password/:key" element={<ResetPasswordPage />} />
         <Route path="/verify-email/:key" element={<VerifyEmailPage />} />
+        <Route path="/accept-invite/:token" element={<AcceptInvitePage />} />
         <Route
           path="/orgs/new"
           element={
