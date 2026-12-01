@@ -322,10 +322,10 @@ export interface components {
             /** Format: uuid */
             readonly id: string;
             name: string;
-            currency?: string;
-            unit_system?: components["schemas"]["UnitSystemEnum"];
-            timezone?: string;
-            default_location?: string;
+            currency: string;
+            unit_system: components["schemas"]["UnitSystemEnum"];
+            timezone: string;
+            default_location: string;
             readonly role: components["schemas"]["RoleEnum"];
         };
         /** @description Org with the role of the user who sends the request. */

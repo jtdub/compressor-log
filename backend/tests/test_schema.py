@@ -30,3 +30,23 @@ def test_schema_gives_the_invite_role_its_own_enum_and_splits_requests(
     }
     assert "role" in invite["required"]
     assert "id" not in invite["properties"]
+
+
+def test_schema_marks_each_property_of_a_response_component_required(
+    client: Client,
+) -> None:
+    schemas = client.get("/api/schema/?format=json").json()["components"]["schemas"]
+    org = schemas["Org"]
+    assert set(org["required"]) == set(org["properties"])
+    assert {"currency", "unit_system", "timezone", "default_location"} <= set(
+        org["required"]
+    )
+
+
+def test_schema_keeps_the_fields_of_a_request_component_optional(
+    client: Client,
+) -> None:
+    schemas = client.get("/api/schema/?format=json").json()["components"]["schemas"]
+    org_request = schemas["OrgRequest"]
+    assert set(org_request["required"]) < set(org_request["properties"])
+    assert "currency" not in org_request["required"]
