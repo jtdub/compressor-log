@@ -346,12 +346,11 @@ describe("MembersPage", () => {
     const row = rowOf("op@example.com");
     expect(row.getAllByRole("cell")[2].textContent).toBe("Admin");
     expect(row.getByRole("combobox")).toHaveProperty("value", "admin");
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   const OWNER_TEXT =
     "You cannot change or remove the owner. To give the ownership to another member, the owner uses 'Make owner'.";
-  const OWN_TEXT =
-    "You cannot change or remove your own membership. Leave this organization instead.";
   const FAILURES: [string, () => Response, string][] = [
     [
       "a 400 answer of the owner rule",
@@ -359,11 +358,10 @@ describe("MembersPage", () => {
       OWNER_TEXT,
     ],
     [
-      "a 400 answer of the own rule",
-      () => jsonResponse({ detail: OWN_TEXT }, 400),
-      OWN_TEXT,
+      "a 500 answer",
+      () => new Response("<h1>Error</h1>", { status: 500 }),
+      FALLBACK,
     ],
-    ["a 500 answer", () => jsonResponse({}, 500), FALLBACK],
     [
       "a network error",
       () => {
@@ -396,6 +394,23 @@ describe("MembersPage", () => {
       );
     },
   );
+
+  it("clears the row error after a later PATCH works", async () => {
+    let calls = 0;
+    await renderOwner({
+      [`PATCH ${OP}`]: () =>
+        ++calls === 1
+          ? jsonResponse({}, 500)
+          : jsonResponse(member("admin", "op@example.com"), 200),
+    });
+    const select = screen.getByRole("combobox", {
+      name: "Role of op@example.com",
+    });
+    fireEvent.change(select, { target: { value: "admin" } });
+    await screen.findByRole("alert");
+    fireEvent.change(select, { target: { value: "admin" } });
+    await vi.waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  });
 
   it("removes the row after the confirmation and a 204 answer", async () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
