@@ -246,26 +246,40 @@ describe("AcceptInvitePage", () => {
     expect(button.getAttribute("aria-disabled")).toBe("false");
   });
 
-  it("keeps the old error until the new answer comes", async () => {
-    const second = deferred();
-    let calls = 0;
-    stubInvite(FOUND, () =>
-      ++calls === 1
-        ? jsonResponse({ password: ["Too short."] }, 400)
-        : second.promise,
-    );
-    await openForm("short");
-    submit();
-    await screen.findByText("Too short.");
-    submit();
-    await waitFor(() => expect(calls).toBe(2));
-    expect(screen.getByText("Too short.")).toBeTruthy();
-    await act(async () =>
-      second.resolve(jsonResponse({ password: ["Still short."] }, 400)),
-    );
-    expect(await screen.findByText("Still short.")).toBeTruthy();
-    expect(screen.queryByText("Too short.")).toBeNull();
-  });
+  it.each([
+    [
+      "a 400 on the same field",
+      () => jsonResponse({ password: ["Still short."] }, 400),
+      "Still short.",
+    ],
+    [
+      "a 400 on another field",
+      () => jsonResponse({ first_name: ["Enter a shorter name."] }, 400),
+      "Enter a shorter name.",
+    ],
+    ["a CSRF 403", CSRF_403, CSRF_TEXT],
+    ["a network failure", OFFLINE, GENERAL_TEXT],
+  ])(
+    "keeps the old error until the answer comes, then replaces it after %s",
+    async (_name, answer, text) => {
+      const second = deferred();
+      let calls = 0;
+      stubInvite(FOUND, () =>
+        ++calls === 1
+          ? jsonResponse({ password: ["Too short."] }, 400)
+          : second.promise.then(() => answer()),
+      );
+      await openForm("short");
+      submit();
+      await screen.findByText("Too short.");
+      submit();
+      await waitFor(() => expect(calls).toBe(2));
+      expect(screen.getByText("Too short.")).toBeTruthy();
+      await act(async () => second.resolve(new Response()));
+      expect(await screen.findByText(text)).toBeTruthy();
+      expect(screen.queryByText("Too short.")).toBeNull();
+    },
+  );
 
   it.each([
     ["a 404", NOT_FOUND, NOT_VALID_TEXT],
