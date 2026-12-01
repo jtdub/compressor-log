@@ -52,7 +52,7 @@ function InviteTable({ invites }: { invites: Invite[] }) {
       <tbody>
         {invites.map((invite) => (
           <tr key={invite.id}>
-            <td>{invite.email}</td>
+            <td style={{ overflowWrap: "anywhere" }}>{invite.email}</td>
             <td>{ROLE_NAMES[invite.role]}</td>
             <td>{invite.invited_by_email ?? "Unknown"}</td>
             <td>{new Date(invite.expires_at).toISOString().slice(0, 10)}</td>
