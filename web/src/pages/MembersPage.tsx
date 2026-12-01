@@ -167,7 +167,7 @@ function MemberRow({
             {isOwnerViewer && (
               <button
                 type="button"
-                aria-label={`Make ${member.email} the owner`}
+                aria-label={`Make owner ${member.email}`}
                 aria-disabled={busy}
                 onClick={makeOwner}
               >

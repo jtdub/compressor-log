@@ -179,7 +179,7 @@ describe("MembersPage", () => {
           !!screen.queryByRole("button", { name: `Remove ${email}` }),
         ).toBe(controlled.includes(name));
         expect(
-          !!screen.queryByRole("button", { name: `Make ${email} the owner` }),
+          !!screen.queryByRole("button", { name: `Make owner ${email}` }),
         ).toBe(ownable.includes(name));
       }
       const leaves = role !== "owner";
@@ -584,7 +584,7 @@ describe("MembersPage", () => {
     );
   });
 
-  const ADA_OWNER = "Make ada@example.com the owner";
+  const ADA_OWNER = "Make owner ada@example.com";
   const AFTER_TRANSFER = [
     member("owner", "ada@example.com", "Ada", "Diver"),
     member("admin", "bea@example.com", "Bea", "Reef"),
@@ -625,7 +625,7 @@ describe("MembersPage", () => {
       "Admin",
     );
     expect(rowOf("ada@example.com").queryAllByRole("button")).toHaveLength(0);
-    expect(screen.queryByRole("button", { name: /the owner$/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Make owner / })).toBeNull();
     expect(screen.getByRole("button", { name: LEAVE_LABEL })).toBeTruthy();
   });
 
@@ -665,7 +665,7 @@ describe("MembersPage", () => {
     fireEvent.click(button);
     await vi.waitFor(() => expect(ariaDisabled(ADA_OWNER)).toBe("true"));
     expect(button).toHaveProperty("disabled", false);
-    expect(ariaDisabled("Make bea@example.com the owner")).toBe("false");
+    expect(ariaDisabled("Make owner bea@example.com")).toBe("false");
     fireEvent.click(button);
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(confirm).toHaveBeenCalledTimes(1);

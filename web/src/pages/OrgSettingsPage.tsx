@@ -213,7 +213,7 @@ function OrgSettings({ orgId }: { orgId: string }) {
       <p>
         <Link to="/">Your organizations</Link>
       </p>
-      {org.status === "ready" && org.org.role !== "operator" && (
+      {org.status === "ready" && (
         <p>
           <Link to={`/orgs/${orgId}/members`}>Members</Link>
         </p>
