@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
-import { useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 
 import { api } from "../api/client";
 import {
@@ -10,11 +10,12 @@ import {
   type FormErrors,
 } from "../api/errors";
 import type { components } from "../api/schema";
-import { useAuth } from "../auth/AuthContext";
+import { useAuth, type AuthState } from "../auth/AuthContext";
 import { ROLE_NAMES } from "../orgs/roles";
 import { FieldError, formErrorTexts } from "./FormErrors";
 
 type Invite = components["schemas"]["InviteLookupResult"];
+type Panel = "form" | "accept" | "login" | "wrong";
 type View =
   | { kind: "loading" }
   | { kind: "invalid" }
@@ -29,6 +30,7 @@ const INPUTS = [
 const SHOWN_FIELDS = INPUTS.map(([name]) => name);
 const NOT_VALID_TEXT =
   "This invite is not valid. Ask the person who invited you to send a new invite.";
+const DENIED_CODES = ["wrong_account", "login_required"];
 const FALLBACK_ERRORS: FormErrors = { form: FALLBACK_TEXT, fields: {} };
 
 async function lookUp(token: string): Promise<View> {
@@ -48,6 +50,23 @@ async function lookUp(token: string): Promise<View> {
   }
 }
 
+function panelOf(invite: Invite, auth: AuthState): Panel | null {
+  if (auth.status === "loading") {
+    return null;
+  }
+  if (auth.status === "user") {
+    return auth.email.toLowerCase() === invite.email.toLowerCase()
+      ? "accept"
+      : "wrong";
+  }
+  return invite.account_exists ? "login" : "form";
+}
+
+function isDenied(error: unknown): boolean {
+  const { code } = (error ?? {}) as { code?: unknown };
+  return typeof code === "string" && DENIED_CODES.includes(code);
+}
+
 function errorTexts(errors: FormErrors, shown: string[]) {
   return formErrorTexts(errors, shown).map((text) => (
     <p key={text} role="alert">
@@ -56,7 +75,7 @@ function errorTexts(errors: FormErrors, shown: string[]) {
   ));
 }
 
-/** Show the invite of the link. A new person sets a name and a password to accept it. A new token starts a new lookup. */
+/** Show the invite of the link. The login of the visitor decides the action. A new token starts a new lookup. */
 export default function AcceptInvitePage() {
   const { token = "" } = useParams();
   return <InviteView key={token} token={token} />;
@@ -64,6 +83,7 @@ export default function AcceptInvitePage() {
 
 function InviteView({ token }: { token: string }) {
   const [view, setView] = useState<View>({ kind: "loading" });
+  const { state: auth } = useAuth();
   const looked = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
 
@@ -75,20 +95,23 @@ function InviteView({ token }: { token: string }) {
     lookUp(token).then(setView);
   }, [token]);
 
+  const panel = view.kind === "found" ? panelOf(view.invite, auth) : null;
+  const waiting =
+    view.kind === "loading" || (view.kind === "found" && panel === null);
+  const stage = panel ?? view.kind;
+
   useEffect(() => {
-    if (view.kind !== "loading") {
+    if (!waiting) {
       heading.current?.focus();
     }
-  }, [view.kind]);
+  }, [stage, waiting]);
 
   return (
     <main>
       <h1 ref={heading} tabIndex={-1}>
         Accept your invite
       </h1>
-      <p role="status">
-        {view.kind === "loading" ? "The app checks your invite." : ""}
-      </p>
+      <p role="status">{waiting ? "The app checks your invite." : ""}</p>
       {view.kind === "invalid" && <p role="alert">{NOT_VALID_TEXT}</p>}
       {view.kind === "failed" && errorTexts(view.errors, [])}
       {view.kind === "found" && (
@@ -98,14 +121,24 @@ function InviteView({ token }: { token: string }) {
             {ROLE_NAMES[view.invite.role as keyof typeof ROLE_NAMES]}.
           </p>
           <p>The invite is for {view.invite.email}.</p>
-          {view.invite.account_exists ? (
-            <p>
-              This address already has an account. Log in first. Then open the
-              link in your email again.
-            </p>
-          ) : (
+          {panel === "login" && (
+            <>
+              <p>This address already has an account.</p>
+              <p>
+                <Link
+                  to={`/login?next=/accept-invite/${encodeURIComponent(token)}`}
+                >
+                  Log in
+                </Link>{" "}
+                with that address to accept the invite.
+              </p>
+            </>
+          )}
+          {panel === "wrong" && <WrongAccount email={view.invite.email} />}
+          {(panel === "form" || panel === "accept") && (
             <AcceptForm
               token={token}
+              withPassword={panel === "form"}
               onInvalid={() => setView({ kind: "invalid" })}
             />
           )}
@@ -115,11 +148,47 @@ function InviteView({ token }: { token: string }) {
   );
 }
 
+function WrongAccount({ email }: { email: string }) {
+  const { logout } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  async function handleLogout() {
+    if (busy) {
+      return;
+    }
+    setBusy(true);
+    setFailed(false);
+    try {
+      await logout();
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <p>
+        You are logged in with a different email address. Log out to accept the
+        invite for {email}.
+      </p>
+      <button type="button" aria-disabled={busy} onClick={handleLogout}>
+        Log out
+      </button>
+      {failed && <p role="alert">Log out failed. Try again.</p>}
+    </>
+  );
+}
+
 function AcceptForm({
   token,
+  withPassword,
   onInvalid,
 }: {
   token: string;
+  withPassword: boolean;
   onInvalid: () => void;
 }) {
   const [errors, setErrors] = useState<FormErrors | null>(null);
@@ -134,7 +203,6 @@ function AcceptForm({
     }
     const data = new FormData(event.currentTarget);
     setBusy(true);
-    setErrors(null);
     let accepted = false;
     try {
       const {
@@ -142,12 +210,14 @@ function AcceptForm({
         error,
         response,
       } = await api.POST("/api/v1/invites/accept/", {
-        body: {
-          token,
-          password: String(data.get("password")),
-          first_name: String(data.get("first_name")),
-          last_name: String(data.get("last_name")),
-        },
+        body: withPassword
+          ? {
+              token,
+              password: String(data.get("password")),
+              first_name: String(data.get("first_name")),
+              last_name: String(data.get("last_name")),
+            }
+          : { token },
       });
       accepted = result !== undefined;
       if (accepted) {
@@ -159,6 +229,9 @@ function AcceptForm({
         setErrors({ form: CSRF_FAILED_TEXT, fields: {} });
       } else {
         setErrors(toFormErrors(error));
+        if (isDenied(error)) {
+          await refresh().catch(() => undefined);
+        }
       }
     } catch {
       setErrors(FALLBACK_ERRORS);
@@ -171,23 +244,24 @@ function AcceptForm({
   return (
     <form onSubmit={handleSubmit}>
       {errors && errorTexts(errors, SHOWN_FIELDS)}
-      {INPUTS.map(([name, label, autoComplete]) => (
-        <Fragment key={name}>
-          <label>
-            {label}
-            <input
-              name={name}
-              type={name === "password" ? "password" : "text"}
-              autoComplete={autoComplete}
-              required={name === "password"}
-              aria-describedby={fields[name] ? `${name}-error` : undefined}
-            />
-          </label>
-          <FieldError id={`${name}-error`} text={fields[name]} />
-        </Fragment>
-      ))}
+      {withPassword &&
+        INPUTS.map(([name, label, autoComplete]) => (
+          <Fragment key={name}>
+            <label>
+              {label}
+              <input
+                name={name}
+                type={name === "password" ? "password" : "text"}
+                autoComplete={autoComplete}
+                required={name === "password"}
+                aria-describedby={fields[name] ? `${name}-error` : undefined}
+              />
+            </label>
+            <FieldError id={`${name}-error`} text={fields[name]} />
+          </Fragment>
+        ))}
       <button type="submit" aria-disabled={busy}>
-        Accept invite
+        {withPassword ? "Accept invite" : "Accept"}
       </button>
     </form>
   );
