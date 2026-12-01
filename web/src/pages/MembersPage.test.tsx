@@ -5,7 +5,7 @@ import {
   screen,
   within,
 } from "@testing-library/react";
-import { Link, MemoryRouter } from "react-router";
+import { Link, MemoryRouter, useNavigate } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import App from "../App";
@@ -26,6 +26,10 @@ const CSRF_TEXT = "Your session expired. Reload the page and try again.";
 const ADMIN_ONLY_TEXT = "This page needs the Admin role.";
 const LOADING_TEXT = "Loading the members.";
 const MEMBERS_PATH = `/api/v1/orgs/${ORG_ID}/members/`;
+const TRANSFER_PATH = `/api/v1/orgs/${ORG_ID}/transfer-ownership/`;
+const LEAVE_PATH = `/api/v1/orgs/${ORG_ID}/leave/`;
+const DENIED_TEXT = "You do not have permission to perform this action.";
+const LEAVE_LABEL = "Leave this organization";
 
 function orgBody(role: string, id = ORG_ID, name = "Blue Hole Divers") {
   return {
@@ -91,6 +95,12 @@ function ariaDisabled(label: string) {
   return screen.getByLabelText(label).getAttribute("aria-disabled");
 }
 
+function leaveBusy() {
+  return screen
+    .getByRole("button", { name: LEAVE_LABEL })
+    .getAttribute("aria-disabled");
+}
+
 function paths(stub: ReturnType<typeof stubRoutes>) {
   return stub.mock.calls.map(([request]) => new URL(request.url).pathname);
 }
@@ -123,9 +133,9 @@ describe("MembersPage", () => {
     );
     const rows = within(table).getAllByRole("row").slice(1);
     expect(rows.map((row) => row.textContent)).toEqual([
-      "Ada Diverada@example.comAdminAdminOperatorRemove",
-      "Bea Reefbea@example.comAdminAdminOperatorRemove",
-      "Not setop@example.comOperatorAdminOperatorRemove",
+      "Ada Diverada@example.comAdminAdminOperatorRemoveMake owner",
+      "Bea Reefbea@example.comAdminAdminOperatorRemoveMake owner",
+      "Not setop@example.comOperatorAdminOperatorRemoveMake owner",
       "Olgaowner@example.comOwner",
     ]);
   });
@@ -149,24 +159,37 @@ describe("MembersPage", () => {
   });
 
   it.each([
-    ["owner", "owner@example.com", ["ada", "bea", "op"]],
-    ["admin", "ada@example.com", ["bea", "op"]],
+    ["owner", "owner@example.com", ["ada", "bea", "op"], ["ada", "bea", "op"]],
+    ["admin", "ada@example.com", ["bea", "op"], []],
+    ["operator", "op@example.com", [], []],
   ])(
-    "gives a %s viewer controls on exactly these rows: %j",
-    async (role, viewer, controlled) => {
+    "gives a %s viewer the controls %j and Make owner on %j",
+    async (role, viewer, controlled, ownable) => {
       stubMembers(role, () => jsonResponse(MEMBERS, 200), viewer);
       renderMembers();
-      await screen.findByRole("table");
+      await vi.waitFor(() =>
+        expect(screen.getByRole("status").textContent).toBe(""),
+      );
       for (const { email } of MEMBERS) {
-        const expected = controlled.includes(email.split("@")[0]);
+        const name = email.split("@")[0];
         expect(
           !!screen.queryByRole("combobox", { name: `Role of ${email}` }),
-        ).toBe(expected);
+        ).toBe(controlled.includes(name));
         expect(
           !!screen.queryByRole("button", { name: `Remove ${email}` }),
-        ).toBe(expected);
+        ).toBe(controlled.includes(name));
+        expect(
+          !!screen.queryByRole("button", { name: `Make ${email} the owner` }),
+        ).toBe(ownable.includes(name));
       }
-      expect(screen.getAllByRole("button")).toHaveLength(controlled.length);
+      const leaves = role !== "owner";
+      expect(!!screen.queryByRole("button", { name: LEAVE_LABEL })).toBe(
+        leaves,
+      );
+      expect(screen.getAllByRole("button", { hidden: false })).toHaveLength(
+        controlled.length + ownable.length + (leaves ? 1 : 0),
+      );
+      expect(!!screen.queryByText(ADMIN_ONLY_TEXT)).toBe(role === "operator");
     },
   );
 
@@ -380,6 +403,11 @@ describe("MembersPage", () => {
       () => jsonResponse({ detail: "CSRF Failed: token missing." }, 403),
       CSRF_TEXT,
     ],
+    [
+      "a 403 answer of a role that changed",
+      () => jsonResponse({ detail: DENIED_TEXT }, 403),
+      DENIED_TEXT,
+    ],
   ];
 
   it.each(FAILURES)(
@@ -554,6 +582,224 @@ describe("MembersPage", () => {
       "value",
       "operator",
     );
+  });
+
+  const ADA_OWNER = "Make ada@example.com the owner";
+  const AFTER_TRANSFER = [
+    member("owner", "ada@example.com", "Ada", "Diver"),
+    member("admin", "bea@example.com", "Bea", "Reef"),
+    member("operator", "op@example.com"),
+    member("admin", "owner@example.com", "Olga", ""),
+  ];
+
+  it("makes a member the owner and reloads the org and the list", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    let transferred = false;
+    const bodies: unknown[] = [];
+    stubRoutes({
+      [ROUTES.session]: () => userSession("owner@example.com"),
+      [`GET /api/v1/orgs/${ORG_ID}/`]: () =>
+        jsonResponse(orgBody(transferred ? "admin" : "owner"), 200),
+      [`GET ${MEMBERS_PATH}`]: () =>
+        jsonResponse(transferred ? AFTER_TRANSFER : MEMBERS, 200),
+      [`POST ${TRANSFER_PATH}`]: async (request) => {
+        bodies.push(await request.json());
+        transferred = true;
+        return new Response(null, { status: 204 });
+      },
+    });
+    renderMembers();
+    await screen.findByRole("table");
+    expect(screen.queryByRole("button", { name: LEAVE_LABEL })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: ADA_OWNER }));
+    await vi.waitFor(() =>
+      expect(rowOf("ada@example.com").getAllByRole("cell")[2].textContent).toBe(
+        "Owner",
+      ),
+    );
+    expect(bodies).toEqual([{ member_id: "id-ada" }]);
+    expect(confirm.mock.calls[0][0]).toBe(
+      "Make ada@example.com the owner of this organization? You become an Admin.",
+    );
+    expect(rowOf("owner@example.com").getAllByRole("cell")[2].textContent).toBe(
+      "Admin",
+    );
+    expect(rowOf("ada@example.com").queryAllByRole("button")).toHaveLength(0);
+    expect(screen.queryByRole("button", { name: /the owner$/ })).toBeNull();
+    expect(screen.getByRole("button", { name: LEAVE_LABEL })).toBeTruthy();
+  });
+
+  it("sends nothing when the owner cancels Make owner", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(false);
+    const stub = await renderOwner({});
+    const before = stub.mock.calls.length;
+    fireEvent.click(screen.getByRole("button", { name: ADA_OWNER }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(stub.mock.calls.length).toBe(before);
+  });
+
+  it.each(FAILURES)(
+    "keeps the list and shows the text of %s in the row after a failed Make owner",
+    async (_name, answer, text) => {
+      vi.spyOn(window, "confirm").mockReturnValue(true);
+      await renderOwner({ [`POST ${TRANSFER_PATH}`]: answer });
+      fireEvent.click(screen.getByRole("button", { name: ADA_OWNER }));
+      expect(
+        (await rowOf("ada@example.com").findByRole("alert")).textContent,
+      ).toBe(text);
+      expect(screen.getAllByRole("alert")).toHaveLength(1);
+      expect(rowOf("ada@example.com").getAllByRole("cell")[2].textContent).toBe(
+        "Admin",
+      );
+    },
+  );
+
+  it("marks Make owner busy without disabling it and sends one request", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    let answer: (response: Response) => void = () => undefined;
+    const stub = await renderOwner({
+      [`POST ${TRANSFER_PATH}`]: () =>
+        new Promise<Response>((resolve) => (answer = resolve)),
+    });
+    const button = screen.getByLabelText(ADA_OWNER);
+    fireEvent.click(button);
+    await vi.waitFor(() => expect(ariaDisabled(ADA_OWNER)).toBe("true"));
+    expect(button).toHaveProperty("disabled", false);
+    expect(ariaDisabled("Make bea@example.com the owner")).toBe("false");
+    fireEvent.click(button);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(requestsOf(stub, "POST")).toHaveLength(1);
+    answer(jsonResponse({ detail: DENIED_TEXT }, 403));
+    await vi.waitFor(() => expect(ariaDisabled(ADA_OWNER)).toBe("false"));
+  });
+
+  async function renderAdmin(extra: Parameters<typeof stubMembers>[3]) {
+    const stub = stubMembers(
+      "admin",
+      () => jsonResponse(MEMBERS, 200),
+      "ada@example.com",
+      extra,
+    );
+    renderMembers();
+    await screen.findByRole("table");
+    return stub;
+  }
+
+  function BackButton() {
+    const navigate = useNavigate();
+    return <button onClick={() => navigate(-1)}>back</button>;
+  }
+
+  it.each([
+    ["admin", "ada@example.com"],
+    ["operator", "op@example.com"],
+  ])(
+    "lets a %s viewer leave and goes home without a way back",
+    async (role, viewer) => {
+      const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+      const stub = stubMembers(role, () => jsonResponse(MEMBERS, 200), viewer, {
+        [`POST ${LEAVE_PATH}`]: () => new Response(null, { status: 204 }),
+        [ROUTES.orgs]: () => jsonResponse([], 200),
+        [ROUTES.config]: () => jsonResponse({ saas_mode: true }, 200),
+        [ROUTES.health]: () => jsonResponse({ status: "ok" }, 200),
+      });
+      render(
+        <MemoryRouter
+          initialEntries={["/orgs/new", `/orgs/${ORG_ID}/members`]}
+          initialIndex={1}
+        >
+          <App />
+          <BackButton />
+        </MemoryRouter>,
+      );
+      fireEvent.click(await screen.findByRole("button", { name: LEAVE_LABEL }));
+      await screen.findByRole("heading", { name: "compressor-log" });
+      expect(confirm.mock.calls[0][0]).toBe(
+        "Leave Blue Hole Divers? You lose access to this organization.",
+      );
+      expect(requestsOf(stub, "POST")).toHaveLength(1);
+      fireEvent.click(screen.getByRole("button", { name: "back" }));
+      await screen.findByRole("heading", { name: "Create an organization" });
+    },
+  );
+
+  it("sends nothing when the viewer cancels Leave", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(false);
+    const stub = await renderAdmin({});
+    const before = stub.mock.calls.length;
+    fireEvent.click(screen.getByRole("button", { name: LEAVE_LABEL }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(stub.mock.calls.length).toBe(before);
+  });
+
+  it.each(FAILURES)(
+    "stays on the page and shows the text of %s after a failed Leave",
+    async (_name, answer, text) => {
+      vi.spyOn(window, "confirm").mockReturnValue(true);
+      await renderAdmin({ [`POST ${LEAVE_PATH}`]: answer });
+      fireEvent.click(screen.getByRole("button", { name: LEAVE_LABEL }));
+      expect((await screen.findByRole("alert")).textContent).toBe(text);
+      expect(screen.getAllByRole("alert")).toHaveLength(1);
+      expect(screen.getByRole("table")).toBeTruthy();
+    },
+  );
+
+  it("clears the Leave error when the next request starts", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    let calls = 0;
+    await renderAdmin({
+      [`POST ${LEAVE_PATH}`]: () =>
+        ++calls === 1
+          ? jsonResponse({}, 500)
+          : new Promise<Response>(() => undefined),
+    });
+    const button = screen.getByRole("button", { name: LEAVE_LABEL });
+    fireEvent.click(button);
+    await screen.findByRole("alert");
+    fireEvent.click(button);
+    await vi.waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  });
+
+  it("marks Leave busy without disabling it and sends one request", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    const stub = await renderAdmin({
+      [`POST ${LEAVE_PATH}`]: () => new Promise<Response>(() => undefined),
+    });
+    const button = screen.getByRole("button", { name: LEAVE_LABEL });
+    fireEvent.click(button);
+    await vi.waitFor(() => expect(leaveBusy()).toBe("true"));
+    expect(button).toHaveProperty("disabled", false);
+    fireEvent.click(button);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(requestsOf(stub, "POST")).toHaveLength(1);
+  });
+
+  it("does not leave the new org when a late Leave answer of the old org arrives", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    let answerOld: (response: Response) => void = () => undefined;
+    const stub = stubRoutes({
+      [ROUTES.session]: () => userSession("ada@example.com"),
+      [`GET /api/v1/orgs/${ORG_ID}/`]: () =>
+        jsonResponse(orgBody("admin"), 200),
+      [`GET ${MEMBERS_PATH}`]: () => jsonResponse(MEMBERS, 200),
+      [`POST ${LEAVE_PATH}`]: () =>
+        new Promise<Response>((resolve) => (answerOld = resolve)),
+      [`GET /api/v1/orgs/${OTHER_ID}/`]: () =>
+        jsonResponse(orgBody("admin", OTHER_ID, "Reef Divers"), 200),
+      [`GET /api/v1/orgs/${OTHER_ID}/members/`]: () =>
+        jsonResponse([member("operator", "new@example.com")], 200),
+    });
+    renderMembers();
+    fireEvent.click(await screen.findByRole("button", { name: LEAVE_LABEL }));
+    await vi.waitFor(() => expect(requestsOf(stub, "POST")).toHaveLength(1));
+    screen.getByRole("link", { name: "go to other" }).click();
+    await screen.findByText("new@example.com");
+    expect(leaveBusy()).toBe("false");
+    answerOld(new Response(null, { status: 204 }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.getByText("new@example.com")).toBeTruthy();
   });
 
   it("writes nothing to storage and nothing to the console", async () => {
